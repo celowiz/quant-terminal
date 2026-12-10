@@ -58,7 +58,10 @@ export function CDIEView() {
     }
     const last = path.length ? endOf(path[path.length - 1]) : ref
     const quoted = (d.contracts as any[]).filter(c => c.mat <= last).map(c => [dayNum(c.mat), c.rate] as [number, number])
-    const nextM = meetings.find(m => m.decision >= ref)
+    // Próxima reunião = 1ª do caminho implícito (o pipeline tira do caminho as reuniões já decididas depois do último ajuste do DI).
+    // Reserva: 1ª reunião com decisão na data do ajuste ou depois, pulando as já decididas (recent).
+    const decided = new Set(((d.recent as any[]) || []).map(r => r.label))
+    const nextM = path[0] ?? meetings.find(m => m.decision >= ref && !decided.has(m.label))
     const surveyDate = path.map((r: any) => r.focus?.date).find(Boolean) as string | undefined
     const surveyStale = !!(surveyDate && dayNum(ref) - dayNum(surveyDate) > 7)
     return { path, step, quoted, nextM, cum: path.length ? path[path.length - 1].cum_bp : null, surveyDate, surveyStale }
