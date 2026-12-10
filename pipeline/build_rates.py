@@ -5,9 +5,9 @@ Fontes (todas públicas e gratuitas):
 - BCB: calendário do Copom (API do site), SGS 4389 (CDI a.a.) e 432 (Selic meta), Focus por reunião (Olinda).
 - Tesouro Transparente: PrecoTaxaTesouroDireto.csv (taxas de LTN/NTN-F/NTN-B); FRED: Treasuries e Fed Funds.
 Dias úteis: base 252 com feriados nacionais calculados aqui (conferidos com o du implícito no PU da B3)."""
-import io, math, datetime as dt
+import io, os, json, math, time, datetime as dt
 import pandas as pd, requests
-from common import save, get, get_json, load_prev, clean, step, now_iso, UA, today_brt, fred_csv
+from common import save, get, get_json, load_prev, clean, step, now_iso, UA, today_brt, fred_csv, OUT, CACHE
 
 TODAY = today_brt()
 MONTHS = 'FGHJKMNQUVXZ'
@@ -74,11 +74,19 @@ def di1_session(d):
     rows.sort(key=lambda r: r['du'])
     return rows or None
 
-def copom_calendar(y0, y1):
-    u = (f"https://www.bcb.gov.br/api/servico/sitebcb/calendario?inicioAgenda=%27{y0}-01-01%27&fimAgenda=%27{y1}-12-31%27"
-         "&lista=Reuni%C3%B5es%20do%20Copom")
-    ds = sorted({dt.date.fromisoformat(e['dataEvento'][:10]) for e in get_json(u)['conteudo']})
-    # cada reunião = 2 dias consecutivos; a decisão sai no 2º dia
+COPOM_CAL_URL = ("https://www.bcb.gov.br/api/servico/sitebcb/calendario?inicioAgenda=%27{y0}-01-01%27&fimAgenda=%27{y1}-12-31%27"
+                 "&lista=Reuni%C3%B5es%20do%20Copom")
+# Calendário do Copom: a API do BCB às vezes devolve 504 por horas. Ordem: API (tentativas com espera crescente) →
+# último calendário bom guardado (QT_CACHE ou data/copom_calendar.json, restaurado do último site publicado) →
+# reuniões do cdie.json publicado → semente versionada pipeline/data/copom_calendar_seed.json (calendário oficial
+# divulgado pelo BCB). O que for usado é regravado em data/copom_calendar.json; uma falha da API não derruba CDIE/FOMC.
+COPOM_CAL = 'copom_calendar.json'
+COPOM_SEED = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'copom_calendar_seed.json')
+COPOM_TRIES = 3
+
+def copom_meetings(dates):
+    """Datas dos eventos 'Reuniões do Copom' → [{start, decision, effective, label}] (2 dias consecutivos; decisão no 2º)."""
+    ds = sorted(set(dates))
     meets, i = [], 0
     while i < len(ds):
         if i + 1 < len(ds) and (ds[i + 1] - ds[i]).days <= 3: meets.append((ds[i], ds[i + 1])); i += 2
@@ -89,6 +97,58 @@ def copom_calendar(y0, y1):
         out.append({'start': a.isoformat(), 'decision': b.isoformat(), 'effective': next_bd(b).isoformat(), 'label': f'R{cnt[b.year]}/{b.year}'})
     return out
 
+def _copom_api(y0, y1, tries=COPOM_TRIES, wait=5):
+    last = None
+    for k in range(tries):
+        try:
+            c = get_json(COPOM_CAL_URL.format(y0=y0, y1=y1), tries=2, timeout=30)['conteudo']
+            ds = [dt.date.fromisoformat(e['dataEvento'][:10]) for e in c]
+            if ds: return copom_meetings(ds)
+            last = 'calendário vazio'
+        except Exception as e: last = e
+        if k + 1 < tries: time.sleep(wait * 2 ** k)
+    raise RuntimeError(f'calendário do Copom: {last}')
+
+def _copom_stored():
+    """Calendários guardados, do mais novo para o mais velho: [(origem, meetings)]."""
+    out = []
+    for name, p in (('cache', os.path.join(CACHE, COPOM_CAL)), ('publicado', os.path.join(OUT, COPOM_CAL))):
+        try:
+            with open(p, encoding='utf-8') as f: c = json.load(f)
+            if c.get('meetings'): out.append((name, c['meetings'], c.get('fetched_at', '')))
+        except Exception: pass
+    out.sort(key=lambda x: x[2], reverse=True)
+    res = [(n, m) for n, m, _ in out]
+    prev = load_prev('cdie.json') or {}
+    if prev.get('meetings'): res.append(('cdie.json', prev['meetings']))
+    try:
+        with open(COPOM_SEED, encoding='utf-8') as f: res.append(('semente', json.load(f)['meetings']))
+    except Exception: pass
+    return res
+
+def _copom_write(meetings):
+    c = {'fetched_at': now_iso(), 'meetings': meetings}
+    for p in (os.path.join(CACHE, COPOM_CAL), os.path.join(OUT, COPOM_CAL)):
+        try:
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, 'w', encoding='utf-8') as f: json.dump(c, f, ensure_ascii=False, separators=(',', ':'))
+        except Exception as e: print('copom_calendar grava', p, e)
+
+def copom_calendar(y0, y1, api=_copom_api):
+    """Reuniões do Copom de y0 a y1 (API do BCB com reservas; ver acima)."""
+    try:
+        m = api(TODAY.year - 1, TODAY.year + 2)
+        _copom_write(m)
+    except Exception as e:
+        print('copom_calendar: API indisponível, usando reserva:', e)
+        m = None
+        for origem, cand in _copom_stored():
+            if cand and any(x['decision'] >= TODAY.isoformat() for x in cand):
+                print(f'copom_calendar: reserva = {origem}'); m = cand; break
+        if not m: raise RuntimeError(f'calendário do Copom indisponível e sem reserva: {e}')
+        _copom_write(m)
+    return [x for x in m if str(y0) <= x['decision'][:4] <= str(y1)]
+
 def upto(rows, today):
     """A SGS 432 (Selic meta) já publica dias futuros (meta vigente repetida); mantém só até hoje (BRT)."""
     return [x for x in rows if x[0] <= today]
@@ -96,6 +156,17 @@ def upto(rows, today):
 def sgs_range(code, a, b):
     u = f'https://api.bcb.gov.br/dados/serie/bcdata.sgs.{code}/dados?formato=json&dataInicial={a:%d/%m/%Y}&dataFinal={b:%d/%m/%Y}'
     return [(dt.datetime.strptime(r['data'], '%d/%m/%Y').date(), float(r['valor'])) for r in get_json(u)]
+
+def decided_after(ref, meetings, selic, cdi0, today=None):
+    """Reuniões já decididas (decisão antes de hoje) cuja nova meta passa a valer depois do ajuste de `ref`.
+    Devolve (reuniões, CDI de partida): CDI0 + (meta vigente depois da última delas − meta no dia do ajuste)."""
+    today = today or TODAY
+    dec = [m for m in meetings if m['decision'] < today.isoformat() and dt.date.fromisoformat(m['effective']) > ref]
+    if not dec or not selic: return [], cdi0
+    at = lambda d: next((v for k, v in reversed(selic) if k <= d), None)
+    s_ref, s_new = at(ref), at(dt.date.fromisoformat(dec[-1]['effective']))
+    if s_ref is None or s_new is None: return [], cdi0
+    return dec, round(cdi0 + (s_new - s_ref), 4)
 
 def implied_path(ref, contracts, meetings, cdi0):
     """Caminho do CDI implícito: curva DI1 em forward constante entre vencimentos (flat forward, 252 d.u.);
@@ -178,7 +249,11 @@ def cdie():
     if sessions:
         rows = sessions[last]
         cdi0 = [v for k, v in sorted(cdi_s.items()) if k < last][-1]
-        path, est = implied_path(last, rows, meetings, cdi0)
+        # Reunião do Copom já decidida depois do último ajuste (o ajuste do dia da decisão sai antes do comunicado): a decisão
+        # é conhecida, então o caminho começa na próxima reunião em aberto, com o CDI que passa a valer (meta nova − spread).
+        decided, cdi_start = decided_after(last, meetings, selic, cdi0)
+        path, est = implied_path(last, rows, [m for m in meetings if m not in decided], cdi_start)
+        recent = [dict(m) for m in decided]
         fw = forwards(rows)
         for r, e, f in zip(rows, est, fw): r['est'] = e; r['last_est_bp'] = round((r['rate'] - e) * 100, 1); r['fwd'] = f
         focus = {}
@@ -192,9 +267,11 @@ def cdie():
         for p in path:
             p['selic'] = round(p['cdi'] + spread, 2)
             if p['label'] in focus: p['focus'] = focus[p['label']]
+        for p in recent:
+            if p['label'] in focus: p['focus'] = focus[p['label']]
         out = {'generated_at': now_iso(), 'ref_date': last.isoformat(), 'cdi': cdi0, 'selic': selic[-1][1] if selic else None,
                'selic_date': selic[-1][0].isoformat() if selic else None, 'spread_selic_cdi': spread,
-               'meetings': meetings, 'path': path, 'contracts': rows}
+               'meetings': meetings, 'path': path, 'contracts': rows, 'recent': recent, 'cdi_start': cdi_start}
     else:
         out = {k: prev[k] for k in prev if k not in ('history', 'curves')}; out['generated_at'] = now_iso()
     keep = sorted(curves)[-400:]

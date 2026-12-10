@@ -47,7 +47,7 @@ export function WIRPView() {
             <div className="mt-1"><KV rows={rg === 'br' ? [
               [S.instrument, r.instrument], [S.target, `${n(r.target, 2)}%`, C.amber], [S.effective, `${n(r.effective, 2)}% (CDI)`], [S.pricing, dUSfull(r.ref_date)],
             ] : [
-              [S.instrument, r.instrument], [S.targetRange, `${n(r.target_lower, 2)}–${n(r.target_upper, 2)}%`, C.amber], [S.effective, `${n(r.effective, 2)}% (EFFR)`],
+              [S.instrument, r.instrument], [S.targetRange, `${n(r.target_lower, 2)}–${n(r.target_upper, 2)}%`, C.amber], [S.effective, `${n(r.effective, 2)}% (EFFR${r.effective_date ? `, ${dUS(r.effective_date)}` : ''})`],
               [S.start, `${n(r.start_rate, 3)}%`], [S.pricing, dUSfull(r.ref_date)],
             ]} /></div>
           </Panel>

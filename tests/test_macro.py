@@ -306,3 +306,49 @@ def test_prev_country_last_good(monkeypatch):
     assert bm.prev_country('wfi.json', 'PE', key='sovereign10y', field='country')['points'][0][1] == 6.8
     assert bm.prev_country('wb.json', 'AR') is None and bm.prev_country('nada.json', 'PE') is None
     assert bm.REGION['PE'] == 'Americas'
+
+
+def test_parse_fed_statement():
+    h = (FX / 'fomc_statement_20261209.htm').read_text(encoding='utf-8')
+    assert bm.parse_fed_statement(h) == (4.0, 4.25)
+    hold = '<p>The Committee decided to maintain the target range for the federal funds rate at 3-3/4 to 4 percent.</p>'
+    assert bm.parse_fed_statement(hold) == (3.75, 4.0)
+    assert bm.parse_fed_statement('<p>nothing here</p>') is None
+    assert bm._fed_num('4-1/4') == 4.25 and bm._fed_num('1/4') == 0.25 and bm._fed_num('x') is None
+
+
+def test_fomc_decisions_serie_sem_dia_seguinte_usa_comunicado(monkeypatch):
+    # série diária ainda no dia da decisão (faixa antiga): a faixa decidida vem do comunicado, não da série
+    monkeypatch.setattr(bm, 'TODAY', dt.date(2026, 12, 10))
+    idx = pd.date_range('2026-11-01', '2026-12-09')
+    up = pd.Series([4.0] * len(idx), index=idx); lo = up - 0.25
+    meets = [{'start': '2026-12-08', 'decision': '2026-12-09', 'sep': True, 'note': ''}]
+    out = bm.fomc_decisions(meets, up, lo, statement=lambda d: (4.0, 4.25))
+    assert out[0]['decided'] and out[0]['upper'] == 4.25 and out[0]['lower'] == 4.0 and out[0]['change_bp'] == 25 and out[0]['from_statement']
+    # comunicado indisponível: decidida, mas sem faixa (nunca a faixa antiga)
+    out = bm.fomc_decisions(meets, up, lo, statement=lambda d: None)
+    assert out[0]['decided'] and out[0].get('upper') is None
+    # série já com o dia seguinte: usa a série
+    idx2 = pd.date_range('2026-11-01', '2026-12-10')
+    up2 = pd.Series([4.0] * len(idx2), index=idx2); up2[up2.index >= '2026-12-10'] = 4.25
+    out = bm.fomc_decisions(meets, up2, up2 - 0.25, statement=lambda d: pytest.fail('não deveria buscar o comunicado'))
+    assert out[0]['upper'] == 4.25 and out[0]['change_bp'] == 25 and not out[0].get('from_statement')
+
+
+def test_wirp_start_rate():
+    done = {'decision': '2026-12-09', 'change_bp': 25}
+    # EFFR publicada ainda de antes da decisão: taxa implícita do resto de dezembro
+    assert bm.wirp_start_rate(3.89, '2026-12-09', 4.065, False, done) == pytest.approx((4.065 * 31 - 3.89 * 9) / 22, abs=1e-6)
+    assert bm.wirp_start_rate(3.89, '2026-12-09', None, False, done) == pytest.approx(4.14)
+    assert bm.wirp_start_rate(4.14, '2026-12-10', 4.065, False, done) == 4.14
+    assert bm.wirp_start_rate(3.89, '2026-12-01', 3.9, True, None) == 3.89
+    assert bm.wirp_start_rate(3.89, '2026-11-20', 3.88, False, None) == 3.88
+
+
+def test_usmm_band(monkeypatch):
+    monkeypatch.setattr(bm, 'TODAY', dt.date(2026, 12, 10))
+    fed = {'meetings': [{'decision': '2026-12-09', 'upper': 4.25, 'lower': 4.0, 'from_statement': True}]}
+    u = bm.usmm_band({'band': [['2026-12-09', 3.75, 4.0]]}, fed)
+    assert u['band'][-1] == ['2026-12-10', 4.0, 4.25]
+    u = bm.usmm_band({'band': [['2026-12-10', 4.0, 4.25]]}, fed)
+    assert len(u['band']) == 1

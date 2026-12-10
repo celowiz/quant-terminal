@@ -1,0 +1,150 @@
+{
+"note": "Calendário oficial das reuniões do Copom (BCB), gerado pela API em 2026-12-10; reserva quando a API não responde.",
+"fetched_at": "2026-12-10",
+"meetings": [
+{
+"start": "2025-01-28",
+"decision": "2025-01-29",
+"effective": "2025-01-30",
+"label": "R1/2025"
+},
+{
+"start": "2025-03-18",
+"decision": "2025-03-19",
+"effective": "2025-03-20",
+"label": "R2/2025"
+},
+{
+"start": "2025-05-06",
+"decision": "2025-05-07",
+"effective": "2025-05-08",
+"label": "R3/2025"
+},
+{
+"start": "2025-06-17",
+"decision": "2025-06-18",
+"effective": "2025-06-20",
+"label": "R4/2025"
+},
+{
+"start": "2025-07-29",
+"decision": "2025-07-30",
+"effective": "2025-07-31",
+"label": "R5/2025"
+},
+{
+"start": "2025-09-16",
+"decision": "2025-09-17",
+"effective": "2025-09-18",
+"label": "R6/2025"
+},
+{
+"start": "2025-11-04",
+"decision": "2025-11-05",
+"effective": "2025-11-06",
+"label": "R7/2025"
+},
+{
+"start": "2025-12-09",
+"decision": "2025-12-10",
+"effective": "2025-12-11",
+"label": "R8/2025"
+},
+{
+"start": "2026-01-27",
+"decision": "2026-01-28",
+"effective": "2026-01-29",
+"label": "R1/2026"
+},
+{
+"start": "2026-03-17",
+"decision": "2026-03-18",
+"effective": "2026-03-19",
+"label": "R2/2026"
+},
+{
+"start": "2026-04-28",
+"decision": "2026-04-29",
+"effective": "2026-04-30",
+"label": "R3/2026"
+},
+{
+"start": "2026-06-16",
+"decision": "2026-06-17",
+"effective": "2026-06-18",
+"label": "R4/2026"
+},
+{
+"start": "2026-08-04",
+"decision": "2026-08-05",
+"effective": "2026-08-06",
+"label": "R5/2026"
+},
+{
+"start": "2026-09-15",
+"decision": "2026-09-16",
+"effective": "2026-09-17",
+"label": "R6/2026"
+},
+{
+"start": "2026-11-03",
+"decision": "2026-11-04",
+"effective": "2026-11-05",
+"label": "R7/2026"
+},
+{
+"start": "2026-12-08",
+"decision": "2026-12-09",
+"effective": "2026-12-10",
+"label": "R8/2026"
+},
+{
+"start": "2027-01-26",
+"decision": "2027-01-27",
+"effective": "2027-01-28",
+"label": "R1/2027"
+},
+{
+"start": "2027-03-16",
+"decision": "2027-03-17",
+"effective": "2027-03-18",
+"label": "R2/2027"
+},
+{
+"start": "2027-04-27",
+"decision": "2027-04-28",
+"effective": "2027-04-29",
+"label": "R3/2027"
+},
+{
+"start": "2027-06-15",
+"decision": "2027-06-16",
+"effective": "2027-06-17",
+"label": "R4/2027"
+},
+{
+"start": "2027-08-03",
+"decision": "2027-08-04",
+"effective": "2027-08-05",
+"label": "R5/2027"
+},
+{
+"start": "2027-09-21",
+"decision": "2027-09-22",
+"effective": "2027-09-23",
+"label": "R6/2027"
+},
+{
+"start": "2027-10-26",
+"decision": "2027-10-27",
+"effective": "2027-10-28",
+"label": "R7/2027"
+},
+{
+"start": "2027-12-07",
+"decision": "2027-12-08",
+"effective": "2027-12-09",
+"label": "R8/2027"
+}
+]
+}
