@@ -16,72 +16,101 @@ Publicado no GitHub Pages: https://celowiz.github.io/quant-terminal/
 - **Desktop:** cada tela ocupa exatamente a janela (sem rolagem da página) e o rodapé fica sempre visível; tabelas longas rolam dentro do próprio painel. Testado em 1920×1080, 1536×864, 1440×900, 1366×768 e 1280×800.
 - **Celular:** hoje a página rola normalmente; a proposta de layout mobile está em [docs/MOBILE.md](docs/MOBILE.md).
 
-## Funções (61)
+## Funções (91)
 
 | Código | Função |
 |---|---|
 | `GP` | Line Graph |
 | `GPL` | Line Graph (Log) |
 | `GPC` | Candle Chart |
-| `RRG` | Relative Rotation Graph |
+| `GIP` | Intraday Graph |
+| `GR` | Graph Relationship |
 | `MACD` | MACD Indicator |
 | `RSI` | RSI Indicator |
-| `ANB` | Flows of Funds by Category |
-| `CDIE` | CDI/Copom Expectations (DI1) |
 | `SEAG` | Seasonality Graph |
 | `SEAH` | Seasonality Heatmap |
-| `CN` | Company News |
-| `OMON` | Options Monitor |
+| `RRG` | Relative Rotation Graph |
+| `CDIE` | CDI/Copom Expectations (DI1) |
+| `GC` | Yield Curves (BR/US) |
+| `WFI` | World fixed income |
+| `BTMM` | Rates & Money Market Monitor |
 | `DES` | Company Description |
-| `CF` | Company Fillings |
-| `GR` | Graph Relationship |
-| `WEI` | World Equity Indexes |
-| `WFI` | World Fixed Income Indexes |
-| `DY` | Dividend Yield History |
+| `CN` | Company News |
+| `CF` | Company Filings |
 | `FUND` | Company Fundamentals |
-| `VAL` | Valuation - Múltiplos |
-| `BETA` | Beta and Correlation |
-| `VOL` | Historical Volatility |
-| `DVD` | Historical Dividends |
-| `SPLIT` | Historical Splits |
-| `CAL` | Calendar of Results |
-| `ECON` | Economic Indicators |
-| `FX` | Currency Quotes |
-| `HEAT` | Heatmap Setorial |
-| `TOP` | Top Winners/Losers |
-| `PORT` | Portfolio Simulator |
-| `ALERT` | Price Alerts |
-| `NEWS` | Market News |
-| `COMP` | Comparative Returns |
-| `HS` | Historical Spread |
-| `CORR` | Correlation Matrix |
-| `HRA` | Historical Regression |
-| `GIP` | Intraday Graph |
-| `EQS` | Equity Screening |
+| `FA` | Financial Analysis |
+| `VAL` | Valuation Multiples |
+| `DCF` | Discounted Cash Flow (educational) |
 | `RV` | Relative Valuation |
+| `HDS` | Holders / Shareholders |
+| `CAL` | Calendar of Results |
+| `OMON` | Options Monitor |
+| `IVS` | Implied Volatility Smile & Surface |
+| `OSA` | Option Strategy Analyzer |
+| `ECON` | Economic Indicators |
+| `ECFC` | Economic Forecasts |
+| `ECST` | Economic Statistics |
 | `HP` | Historical Price Table |
 | `TRA` | Total Return Analysis |
-| `GC` | Yield Curves (BR/US) |
-| `ECFC` | Economic Forecasts (Focus) |
-| `ECST` | Economic Statistics |
+| `COMP` | Comparative Returns |
+| `DY` | Dividend Yield History |
+| `DVD` | Historical Dividends |
+| `SPLIT` | Historical Splits |
+| `BETA` | Beta and Correlation |
+| `VOL` | Historical Volatility |
+| `HS` | Historical Spread |
+| `HRA` | Historical Regression |
+| `MRR` | Member Returns / Monthly |
+| `PORT` | Portfolio Simulator |
+| `ALERT` | Price Alerts |
+| `LP` | Launchpad (multiple panels) |
+| `WEI` | World Equity Indexes |
+| `HEAT` | Sector Heatmap |
+| `TOP` | Top Winners/Losers |
+| `MOST` | Most Active Stocks |
+| `MOV` | Index Movers (today) |
+| `HMOV` | Index Movers (history) |
+| `EQS` | Equity Screening |
+| `CORR` | Correlation Matrix |
+| `ANB` | Flows of Funds by Category |
+| `NEWS` | Market News |
+| `FX` | Currency Quotes |
 | `WCRS` | World Currency Ranker |
 | `GLCO` | Global Commodities |
-| `MOST` | Most Active Stocks |
-| `HDS` | Holders / Shareholders |
-| `FA` | Financial Analysis |
-| `BTMM` | Rates & Money Market Monitor |
-| `MRR` | Member Returns / Monthly |
+| `FUEL` | Pump fuel prices |
 | `WIRP` | Rate Probabilities |
 | `FOMC` | Fed & Copom Meetings |
 | `WB` | World Bonds |
 | `YAS` | Bond Yield & Spread Calculator |
-| `ECO` | Economic Calendar (BR/US) |
+| `ECO` | Economic Calendar |
 | `TAYL` | Taylor Rule (BR/US) |
-| `ECTR` | Trade Flows (Comex Stat) |
+| `ECTR` | Trade Flows |
 | `GMM` | Global Macro Movers |
 | `FXC` | Currency Cross Rates |
-| `FXFC` | FX Forecasts (Focus) |
+| `FXFC` | FX Forecasts |
+| `BEIR` | Breakeven Inflation (BR) |
+| `USMM` | US Money Market (SOFR/EFFR) |
+| `CBR` | Central Bank Rates |
+| `CRYP` | Crypto Monitor |
 | `DRSK` | Default Risk (Merton DD) |
+| `MEMB` | Index Members (Ibovespa) |
+| `EVTS` | Events on Chart |
+| `OVME` | Option Valuation (Black-Scholes) |
+| `COT` | Commitments of Traders |
+| `13F` | 13F Manager Holdings |
+| `FIIM` | REIT (FII) Monitor: yield, P/NAV, holders |
+| `FNDS` | Fund Rankings: returns, flows, AUM, drawdown |
+| `BKS` | Bank Monitor: Basel ratio, credit, earnings |
+| `RESV` | Brazil FX Reserves |
+| `WEO` | World Economic Projections |
+| `EUCV` | Euro Area Yield Curve |
+| `CDR` | Exchange Holiday Calendar |
+| `INSD` | Insider Transactions (BR/US) |
+| `FWCV` | Forward Curves (BR/US/EU) |
+| `VAR` | Portfolio Value at Risk |
+| `FRNT` | Efficient Frontier |
+| `BTST` | Strategy Backtest |
+| `SVOL` | Implied vs Realized Volatility |
 
 Funções com ticker aceitam a URL `/<função>/<TICKER>/` (ex.: `/gpc/PETR4.SA/`).
 
