@@ -335,20 +335,55 @@ def step_changes(s):
         prev = float(v)
     return out
 
-def fomc_decisions(meets, upper, lower):
-    """Associa a cada reunião passada a mudança da meta (efetiva até 7 dias após a decisão)."""
+# Comunicado oficial do FOMC (federalreserve.gov). As séries diárias da meta (FRED DFEDTARU/L, API do NY Fed) só mostram a
+# faixa nova a partir do dia em que ela vale (o dia seguinte à decisão) e são publicadas com 1 dia útil de atraso; a observação
+# do próprio dia da decisão ainda traz a faixa antiga. Enquanto a série não tem um dia depois da decisão, a faixa decidida vem
+# do comunicado; se ele também falhar, a reunião aparece como decidida sem faixa ("—"), nunca com a faixa antiga.
+FED_STATEMENT = 'https://www.federalreserve.gov/newsevents/pressreleases/monetary{ymd}a.htm'
+_FRAC = {'1/8': .125, '1/4': .25, '3/8': .375, '1/2': .5, '5/8': .625, '3/4': .75, '7/8': .875}
+
+def _fed_num(x):
+    """'4' → 4.0; '4-1/4' → 4.25; '3/4' → 0.75; '1-3/4' → 1.75."""
+    x = x.strip().replace('\u2011', '-').replace('\u2010', '-')
+    m = re.fullmatch(r'(\d+)(?:-(\d/\d))?', x)
+    if m: return float(m.group(1)) + (_FRAC.get(m.group(2), 0) if m.group(2) else 0)
+    if x in _FRAC: return _FRAC[x]
+    return None
+
+def parse_fed_statement(h):
+    """HTML do comunicado do FOMC → (lower, upper) da faixa decidida, ou None se a frase não for reconhecida."""
+    t = re.sub(r'\s+', ' ', htmlmod.unescape(re.sub(r'<[^>]+>', ' ', h)))
+    m = re.search(r'target range for the federal funds rate (?:at|to|by [^.]*? to) ([\d/-]+) to ([\d/-]+) percent', t)
+    if not m: return None
+    lo, up = _fed_num(m.group(1)), _fed_num(m.group(2))
+    if lo is None or up is None or not (0 <= lo < up <= 25): return None
+    return lo, up
+
+def fed_statement_range(decision):
+    try: return parse_fed_statement(get(FED_STATEMENT.format(ymd=decision.replace('-', '')), tries=3, timeout=30).text)
+    except Exception as e: print('fomc statement', decision, e); return None
+
+def fomc_decisions(meets, upper, lower, statement=fed_statement_range):
+    """Associa a cada reunião passada a faixa decidida: série diária da meta quando ela já tem um dia depois da decisão
+    (mudança efetiva até 7 dias após); senão, o comunicado oficial do dia."""
     ch = step_changes(upper)
     out = []
     for mt in meets:
         d = dt.date.fromisoformat(mt['decision']); r = dict(mt)
-        if d <= TODAY and len(upper):
-            after_u = upper[upper.index <= pd.Timestamp(d + dt.timedelta(days=7))]
-            before_u = upper[upper.index < pd.Timestamp(dt.date.fromisoformat(mt['start']))]
-            after_l = lower[lower.index <= pd.Timestamp(d + dt.timedelta(days=7))]
-            if len(after_u) and len(before_u) and after_u.index[-1] >= pd.Timestamp(d):
+        if d <= TODAY:
+            after_u = upper[upper.index <= pd.Timestamp(d + dt.timedelta(days=7))] if len(upper) else upper
+            before_u = upper[upper.index < pd.Timestamp(dt.date.fromisoformat(mt['start']))] if len(upper) else upper
+            after_l = lower[lower.index <= pd.Timestamp(d + dt.timedelta(days=7))] if len(lower) else lower
+            if len(after_u) and len(before_u) and after_u.index[-1] > pd.Timestamp(d):
                 u1, u0 = float(after_u.iloc[-1]), float(before_u.iloc[-1])
                 r.update({'decided': True, 'upper': u1, 'lower': float(after_l.iloc[-1]) if len(after_l) else None, 'change_bp': round((u1 - u0) * 100)})
-            else: r['decided'] = d < TODAY
+            else:
+                rng = statement(mt['decision']) if (TODAY - d).days <= 14 else None
+                if rng:
+                    u0 = float(before_u.iloc[-1]) if len(before_u) else None
+                    r.update({'decided': True, 'upper': rng[1], 'lower': rng[0], 'change_bp': round((rng[1] - u0) * 100) if u0 is not None else None,
+                              'from_statement': True})
+                else: r['decided'] = d < TODAY
         else: r['decided'] = False
         out.append(r)
     # mudanças fora de reuniões agendadas (ex.: 2020) entram como "unscheduled"
@@ -383,11 +418,19 @@ def fomc():
         try: f = nyfed_effr('2020-06-01'); fed_src = 'Federal Reserve Bank of New York – EFFR API (effective rate and target range, business days)'
         except Exception as e: print('fomc nyfed', e)
     fed = fomc_decisions(meets, f.get('DFEDTARU', pd.Series(dtype=float)), f.get('DFEDTARL', pd.Series(dtype=float)))
-    out = {'generated_at': now_iso(), 'fed': {'meetings': fed, 'target_upper': clean(f['DFEDTARU'].iloc[-1], 2) if 'DFEDTARU' in f else None,
-                                               'target_lower': clean(f['DFEDTARL'].iloc[-1], 2) if 'DFEDTARL' in f else None,
+    tu = clean(f['DFEDTARU'].iloc[-1], 2) if 'DFEDTARU' in f else None
+    tl = clean(f['DFEDTARL'].iloc[-1], 2) if 'DFEDTARL' in f else None
+    tser = pts(f['DFEDTARU'][f['DFEDTARU'].index >= pd.Timestamp('2021-01-01')].resample('W').last().dropna(), 2) if 'DFEDTARU' in f else []
+    # decisão mais nova que a série diária (faixa do comunicado): vale a partir do dia seguinte à decisão
+    st = [m for m in fed if m.get('from_statement') and m.get('upper') is not None]
+    if st:
+        m = st[-1]; tu, tl = m['upper'], m['lower']
+        eff = (dt.date.fromisoformat(m['decision']) + dt.timedelta(days=1)).isoformat()
+        tser = [p for p in tser if p[0] < eff] + [[eff, tu]]
+    out = {'generated_at': now_iso(), 'fed': {'meetings': fed, 'target_upper': tu, 'target_lower': tl,
                                                'effr': clean(f['DFF'].iloc[-1], 2) if 'DFF' in f else None,
                                                'effr_date': f['DFF'].index[-1].strftime('%Y-%m-%d') if 'DFF' in f else None,
-                                               'target_series': pts(f['DFEDTARU'][f['DFEDTARU'].index >= pd.Timestamp('2021-01-01')].resample('W').last().dropna(), 2) if 'DFEDTARU' in f else []}}
+                                               'target_series': tser}}
     try:
         hist = copom_history()
         cal = copom_calendar(TODAY.year - 1, TODAY.year + 1)
@@ -404,7 +447,7 @@ def fomc():
     except Exception as e:
         print('copom', e); prev = load_prev('fomc.json') or {}
         if prev.get('copom'): out['copom'] = prev['copom']
-    out['source'] = (f'Federal Reserve – FOMC meeting calendar (federalreserve.gov); {fed_src}; '
+    out['source'] = (f'Federal Reserve – FOMC meeting calendar and statements (federalreserve.gov); {fed_src}; '
                      'BCB – Copom rate history and meeting calendar (bcb.gov.br)')
     save('fomc.json', out)
 
@@ -446,6 +489,22 @@ def fed_implied(meetings, avg_rate, effr0):
         pre = post
     return out
 
+def wirp_start_rate(effr, effr_date, avg_cur, has_meet_now, done):
+    """Taxa de partida do caminho implícito dos EUA.
+    - Reunião deste mês já decidida (done) e EFFR publicada ainda de antes dela: taxa implícita no resto do mês,
+      (média_mês·N − EFFR·d)/(N − d), d = dia da decisão (a nova faixa vale no dia seguinte); sem o contrato do mês,
+      EFFR + mudança decidida. Se a EFFR já é de depois da decisão, ela mesma.
+    - Reunião deste mês ainda por vir: EFFR publicada. Sem reunião no mês: média implícita do mês corrente."""
+    if done is not None:
+        d = dt.date.fromisoformat(done['decision'])
+        if effr is None: return None
+        if effr_date and effr_date > done['decision']: return effr
+        N = days_in_month(d.year, d.month)
+        if avg_cur is not None and N - d.day > 0: return (avg_cur * N - effr * d.day) / (N - d.day)
+        return effr + done['change_bp'] / 100 if done.get('change_bp') is not None else None
+    if has_meet_now or avg_cur is None: return effr
+    return avg_cur
+
 def wirp():
     out = {'generated_at': now_iso()}
     cd = load_out('cdie.json')
@@ -478,12 +537,14 @@ def wirp():
             px.append({'ticker': t, 'month': f'{yy}-{mm:02d}', 'price': clean(c.iloc[-1], 4), 'implied': clean(100 - float(c.iloc[-1]), 4), 'date': c.index[-1].strftime('%Y-%m-%d')})
         if len(avg) < 4: raise RuntimeError(f'só {len(avg)} contratos ZQ')
         effr = (fm.get('fed') or {}).get('effr')
-        # taxa de partida: média implícita do mês corrente se não há reunião nele; senão EFFR publicada
         cur = (TODAY.year, TODAY.month)
         has_meet_now = any(dt.date.fromisoformat(x).month == TODAY.month and dt.date.fromisoformat(x).year == TODAY.year for x in meets)
-        effr0 = effr if (has_meet_now or cur not in avg) else avg[cur]
+        done_now = [m for m in (fm.get('fed') or {}).get('meetings', []) if m.get('decided') and m['decision'] < TODAY.isoformat()
+                    and m['decision'][:7] == TODAY.isoformat()[:7]]
+        effr0 = wirp_start_rate(effr, (fm.get('fed') or {}).get('effr_date'), avg.get(cur), has_meet_now, done_now[-1] if done_now else None)
         out['us'] = {'ref_date': asof.strftime('%Y-%m-%d') if asof is not None else None, 'target_lower': fm['fed'].get('target_lower'), 'target_upper': fm['fed'].get('target_upper'),
-                     'effective': effr, 'start_rate': round(effr0, 4) if effr0 is not None else None, 'meetings': fed_implied(meets, avg, effr0), 'contracts': px,
+                     'effective': effr, 'effective_date': (fm.get('fed') or {}).get('effr_date'), 'start_rate': round(effr0, 4) if effr0 is not None else None,
+                     'meetings': fed_implied(meets, avg, effr0) if effr0 is not None else [], 'contracts': px,
                      'instrument': '30-day Fed Funds futures (CBOT ZQ)', 'source': 'Yahoo Finance (ZQ contracts, delayed daily close); FRED DFF; federalreserve.gov FOMC calendar'}
     except Exception as e:
         print('wirp us', e)
@@ -512,6 +573,46 @@ def yoy(s):
 def frame_rows(cols):
     df = pd.DataFrame(cols).sort_index()
     return [{'date': i.strftime('%Y-%m'), **{k: clean(v, 3) for k, v in r.items()}} for i, r in df.iterrows()]
+
+def tayl_meta(out):
+    """Faixa vigente do Fed, próximas reuniões e pesquisa do Copom, a partir de fomc.json/cdie.json (os mesmos das telas FOMC/CDIE)."""
+    fm = load_out('fomc.json') or {}
+    fed = fm.get('fed') or {}
+    fu = [m for m in fed.get('meetings', []) if m['decision'] >= TODAY.isoformat() and not m.get('decided')]
+    cu = [m for m in (fm.get('copom') or {}).get('meetings', []) if m['decision'] >= TODAY.isoformat() and not m.get('decided')]
+    cd = load_out('cdie.json') or {}
+    if 'us' in out:
+        if fed.get('target_upper') is not None:
+            out['us']['policy_now'] = fed['target_upper']; out['us']['policy_now_lower'] = fed.get('target_lower')
+        out['us']['next_meeting'] = fu[0]['decision'] if fu else None
+    if 'br' in out:
+        cp = fm.get('copom') or {}
+        if cp.get('selic') is not None: out['br']['policy_now'] = cp['selic']
+        out['br']['next_meeting'] = cu[0]['decision'] if cu else None
+        p = next((p for p in cd.get('path', []) if cu and p['decision'] == cu[0]['decision']), None)
+        out['br']['survey'] = {'median': p['focus'].get('median'), 'date': p['focus'].get('date'), 'n': p['focus'].get('n')} if p and p.get('focus') else None
+    return out
+
+def usmm_band(u, fed):
+    """Faixa-alvo do USMM (série diária publicada com 1 dia útil de atraso): acrescenta a faixa decidida no comunicado
+    quando ela vale a partir de uma data posterior ao último ponto (só datas até hoje)."""
+    st = [m for m in fed.get('meetings', []) if m.get('from_statement') and m.get('upper') is not None and m.get('lower') is not None]
+    band = u.get('band') or []
+    if not st or not band: return u
+    m = st[-1]; eff = (dt.date.fromisoformat(m['decision']) + dt.timedelta(days=1)).isoformat()
+    if eff > band[-1][0] and eff <= TODAY.isoformat():
+        u['band'] = band + [[eff, m['lower'], m['upper']]]
+    return u
+
+def fomc_sync():
+    """Etapa leve depois de FOMC/CDIE: o tayl.json vem do slow.yml (semanal) e o usmm.json sai antes do FOMC na fase 1;
+    aqui a faixa vigente do Fed e as próximas reuniões são atualizadas para TAYL e USMM não mostrarem uma reunião que já passou."""
+    fed = (load_out('fomc.json') or {}).get('fed') or {}
+    t = load_out('tayl.json')
+    if t: save('tayl.json', tayl_meta(t))
+    else: print('fomc_sync: sem tayl.json publicado')
+    u = load_out('usmm.json')
+    if u: save('usmm.json', usmm_band(u, fed))
 
 def tayl():
     from build_markets import sgs
@@ -552,16 +653,7 @@ def tayl():
                      'source': 'BCB SGS 432 (Selic target), 13522 (IPCA 12m), 24369 (PNAD unemployment); Focus/Olinda (IPCA expected 12m ahead, smoothed; long-run Selic and IPCA); CMN inflation targets'}
     except Exception as e:
         print('tayl br', e)
-    nxt = {}
-    fm = load_out('fomc.json') or {}
-    fu = [m for m in (fm.get('fed') or {}).get('meetings', []) if m['decision'] >= TODAY.isoformat()]
-    cu = [m for m in (fm.get('copom') or {}).get('meetings', []) if m['decision'] >= TODAY.isoformat()]
-    cd = load_out('cdie.json') or {}
-    if fu and 'us' in out: out['us']['next_meeting'] = fu[0]['decision']
-    if cu and 'br' in out:
-        out['br']['next_meeting'] = cu[0]['decision']
-        p = next((p for p in cd.get('path', []) if p['decision'] == cu[0]['decision']), None)
-        if p and p.get('focus'): out['br']['survey'] = {'median': p['focus'].get('median'), 'date': p['focus'].get('date'), 'n': p['focus'].get('n')}
+    tayl_meta(out)
     if 'us' not in out and 'br' not in out: raise RuntimeError('sem dados')
     out['method'] = ('Taylor = r* + π + α·(π − π*) + β·gap. Gap = output gap (US) or Okun × (NAIRU − unemployment). '
                      'With inertia ρ: rate = ρ·previous policy rate + (1 − ρ)·Taylor. Parameters are user inputs; defaults follow Taylor (1993): α = β = 0.5.')
@@ -799,7 +891,7 @@ def eco():
     # --- Brasil: Copom
     fm = load_out('fomc.json') or {}
     cd = load_out('cdie.json') or {}
-    focus_by = {p['decision']: (p.get('focus') or {}).get('median') for p in cd.get('path', [])}
+    focus_by = {p['decision']: (p.get('focus') or {}).get('median') for p in cd.get('recent', []) + cd.get('path', [])}
     cm = (fm.get('copom') or {}).get('meetings', [])
     for i, m in enumerate(cm):
         if a.isoformat() <= m['decision'] <= b.isoformat():
@@ -1108,7 +1200,7 @@ def gmm():
                       'note': 'Price moves in %, yield moves in basis points. Delayed daily closes. FX quoted as USD per unit for EUR, GBP, AUD; units per USD otherwise.',
                       'source': 'Yahoo Finance via yfinance (indices, FX, commodity futures – world.json, fx.json, futures.json); sovereign yields from wb.json (US Treasury, BoC, Bundesbank, BoE, MoF Japan, RBA, Tesouro Transparente, OECD)'})
 
-STEPS = {'wb': wb, 'fomc': fomc, 'wirp': wirp, 'tayl': tayl, 'eco': eco, 'fxfc': fxfc, 'fxc': fxc, 'gmm': gmm}
+STEPS = {'wb': wb, 'fomc': fomc, 'wirp': wirp, 'tayl': tayl, 'fomc_sync': fomc_sync, 'eco': eco, 'fxfc': fxfc, 'fxc': fxc, 'gmm': gmm}
 if __name__ == '__main__':
     res = [step(k, STEPS[k]) for k in (sys.argv[1:] or STEPS)]
     sys.exit(0 if all(res) else 1)
