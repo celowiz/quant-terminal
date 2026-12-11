@@ -1,6 +1,6 @@
 // Linha de comando do terminal: "PETR4 GP" + Enter (também "GP PETR4", "AAPL DES", "IBOV GP", "PETR4" sozinho).
 // Módulo puro (.mjs) para ser testado com `node --test` sem bundler.
-import { acceptsTicker, covers } from './activeTicker.mjs'
+import { acceptsTicker, canonicalFn, covers } from './activeTicker.mjs'
 
 /** apelidos comuns → ticker do universo (só valem se o ticker existir em data/tickers.json) */
 export const ALIASES = {
@@ -26,7 +26,7 @@ export function parseCommand(input, universe, codes) {
   const C = new Set((codes || []).map(c => String(c).toUpperCase()).filter(Boolean))
   const out = { code: '', ticker: '', unknown: [] }
   for (const raw of String(input || '').toUpperCase().split(/\s+/)) {
-    const tok = raw.trim()
+    const tok = canonicalFn(raw.trim())
     if (!tok || IGNORE.has(tok)) continue
     if (!out.code && (C.has(tok) || tok === 'HOME')) { out.code = tok; continue }
     const tk = !out.ticker && resolveTicker(tok, universe)

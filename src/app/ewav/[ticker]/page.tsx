@@ -1,12 +1,9 @@
-import View from './View'
 import { staticParams } from '../../../lib/universe'
 
-// Export estático: uma página pré-gerada por ticker do universo da função
+// rotas antigas /ewav/<TICKER>/: páginas que redirecionam para /ewave/<TICKER>/
 export const dynamicParams = false
 export function generateStaticParams() {
-  return staticParams('ewav')
+  return staticParams('ewave')
 }
-
-export default function Page({ params }: { params: { ticker: string } }) {
-  return <View ticker={decodeURIComponent(params.ticker)} />
-}
+import FnRedirect from '@/components/fn/FnRedirect'
+export default function Page() { return <FnRedirect from="ewav" to="ewave" /> }

@@ -7,7 +7,8 @@ const UNIVERSE = JSON.parse(readFileSync(new URL('../../public/data/tickers.json
 const APP = new URL('../app/', import.meta.url)
 
 test('TICKER_FUNCTIONS = rotas com /[ticker]', () => {
-  const routes = readdirSync(APP).filter(d => existsSync(new URL(`${d}/[ticker]`, APP))).map(d => d.toUpperCase()).sort()
+  // ewav = rota antiga que só redireciona para /ewave/
+  const routes = readdirSync(APP).filter(d => d !== 'ewav' && existsSync(new URL(`${d}/[ticker]`, APP))).map(d => d.toUpperCase()).sort()
   assert.deepEqual([...TICKER_FUNCTIONS].sort(), routes)
 })
 

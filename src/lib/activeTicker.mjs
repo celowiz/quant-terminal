@@ -4,12 +4,15 @@ import { isTicker } from './safe.mjs'
 
 /** Funções que aceitam ativo (têm rota /fn/[ticker] gerada a partir de data/tickers.json). */
 export const TICKER_FUNCTIONS = [
-  'GP', 'GPL', 'GPC', 'GIP', 'GR', 'MACD', 'RSI', 'SEAG', 'SEAH', 'EWAV',
+  'GP', 'GPL', 'GPC', 'GIP', 'GR', 'MACD', 'RSI', 'SEAG', 'SEAH', 'EWAVE',
   'DES', 'CN', 'CF', 'FUND', 'FA', 'VAL', 'RV', 'HDS', 'OMON', 'OVME', 'EVTS',
   'HP', 'TRA', 'COMP', 'DY', 'DVD', 'SPLIT', 'BETA', 'VOL', 'HS', 'HRA', 'MRR',
   'DCF', 'OSA', 'IVS',
 ]
 
+/** Código antigo → novo (a função EWAV virou EWAVE): comandos e links antigos continuam valendo. */
+export const FUNCTION_ALIASES = { EWAV: 'EWAVE' }
+export const canonicalFn = code => { const c = String(code || '').toUpperCase(); return FUNCTION_ALIASES[c] || c }
 /** Núcleo de ações com dados corporativos — reserva quando o tickers.json não traz cobertura (`cov`). */
 const EQUITIES = ['PETR4.SA', 'PETR3.SA', 'VALE3.SA', 'ITUB4.SA', 'ITUB3.SA', 'B3SA3.SA']
 /** Dataset por ativo que cada função restrita precisa (pipeline: corp/, holders/, fa/, options/, intraday/). */

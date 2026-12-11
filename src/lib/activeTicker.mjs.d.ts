@@ -14,3 +14,5 @@ export const FUNCTION_DATASET: Record<string, string>
 export function registerCoverage(tickers: { ticker: string; cov?: string[]; class?: string }[]): Record<string, string[]>
 export function covers(code: string, ticker: string): boolean
 export const MARKET_CLASSES: string[]
+export const FUNCTION_ALIASES: Record<string, string>
+export function canonicalFn(code: string): string
