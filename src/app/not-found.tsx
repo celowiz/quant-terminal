@@ -6,8 +6,9 @@ import dynamic from 'next/dynamic'
 import { useEffect, useState, type ComponentType } from 'react'
 import { pathParts } from '../lib/static'
 import { TICKERS } from '../lib/universe'
-import { acceptsTicker, covers } from '../lib/activeTicker.mjs'
+import { acceptsTicker, canonicalFn, covers } from '../lib/activeTicker.mjs'
 import { t } from '../lib/i18n'
+import FnRedirect from '@/components/fn/FnRedirect'
 
 type V = ComponentType<{ ticker: string }>
 const VIEWS: Record<string, V> = {
@@ -41,7 +42,7 @@ const VIEWS: Record<string, V> = {
   RV: dynamic(() => import('./rv/[ticker]/View'), { ssr: false }) as V,
   SEAG: dynamic(() => import('./seag/[ticker]/View'), { ssr: false }) as V,
   SEAH: dynamic(() => import('./seah/[ticker]/View'), { ssr: false }) as V,
-  EWAV: dynamic(() => import('./ewav/[ticker]/View'), { ssr: false }) as V,
+  EWAVE: dynamic(() => import('./ewave/[ticker]/View'), { ssr: false }) as V,
   SPLIT: dynamic(() => import('./split/[ticker]/View'), { ssr: false }) as V,
   TRA: dynamic(() => import('./tra/[ticker]/View'), { ssr: false }) as V,
   VAL: dynamic(() => import('./val/[ticker]/View'), { ssr: false }) as V,
@@ -53,15 +54,17 @@ const KNOWN = new Set(TICKERS.map(m => m.ticker.toUpperCase()))
 type Route = { code: string; ticker: string; covered: boolean }
 function fallbackRoute(parts: string[]): Route | null {
   if (parts.length !== 2) return null
-  const code = parts[0].toUpperCase(), ticker = parts[1].toUpperCase()
+  const code = canonicalFn(parts[0]), ticker = parts[1].toUpperCase()
   if (!acceptsTicker(code) || !VIEWS[code] || !KNOWN.has(ticker)) return null
   return { code, ticker, covered: covers(code, ticker) }
 }
 
 export default function NotFound() {
   const [route, setRoute] = useState<Route | null | undefined>(undefined)
-  useEffect(() => { setRoute(fallbackRoute(pathParts())) }, [])
+  const [old, setOld] = useState(false)
+  useEffect(() => { const parts = pathParts(); setOld(parts[0]?.toLowerCase() === 'ewav'); setRoute(fallbackRoute(parts)) }, [])
   if (route === undefined) return null
+  if (old) return <FnRedirect from="ewav" to="ewave" />
   // GIP/CF: sem cobertura a View mostra a página amigável (atalhos para GP/GPC ou DES/GP) em vez do aviso genérico
   if (route?.covered || route?.code === 'GIP' || route?.code === 'CF' || route?.code === 'FUND' || route?.code === 'FA' || route?.code === 'VAL') { const View = VIEWS[route.code]; return <View ticker={route.ticker} /> }
   return (

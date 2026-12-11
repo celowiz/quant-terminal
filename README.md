@@ -29,7 +29,7 @@ Publicado no GitHub Pages: https://celowiz.github.io/quant-terminal/
 | `RSI` | RSI Indicator |
 | `SEAG` | Seasonality Graph |
 | `SEAH` | Seasonality Heatmap |
-| `EWAV` | Elliott Wave (auto count) |
+| `EWAVE` | Elliott Wave (auto count) |
 | `RRG` | Relative Rotation Graph |
 | `CDIE` | CDI/Copom Expectations (DI1) |
 | `GC` | Yield Curves (BR/US) |

@@ -16,6 +16,10 @@ export type ChartInteractOpts = {
   fit?: () => void
   /** chamado depois de cada redefinição */
   onReset?: () => void
+  /** barras além da borda direita padrão até onde o usuário pode arrastar (abrir espaço à direita); padrão 0 */
+  rightSlack?: number
+  /** recebe o gráfico e a série principal (1ª do 1º painel) para sobreposições */
+  onReady?: (chart: IChartApi, main: any) => (() => void) | void
 }
 
 const desktop = () => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches
@@ -120,7 +124,7 @@ export function attachChartInteractions(chart: IChartApi, el: HTMLElement, opts:
   // sem rolar além da borda direita padrão (vazio à direita ao afastar/arrastar)
   const onRange = (r: { from: number; to: number } | null) => {
     if (guard || !r || !(maxTo > 0)) return
-    const fix = clampRight(r, maxTo)
+    const fix = clampRight(r, maxTo + (opts.rightSlack ?? 0))
     if (!fix) return
     guard = true
     try { ts.setVisibleLogicalRange(fix) } finally { guard = false }
@@ -133,6 +137,8 @@ export function attachChartInteractions(chart: IChartApi, el: HTMLElement, opts:
   let dbg = false
   try { dbg = new URLSearchParams(window.location.search).has('qtdebug') } catch { /* sem window */ }
   if (dbg) { const w = window as any; (w.__qtCharts ||= []).push(chart) }
+  let offReady: (() => void) | void
+  try { offReady = opts.onReady?.(chart, chart.panes()[0]?.getSeries()[0]) } catch { /* sobreposição opcional */ }
 
   return () => {
     dead = true; cancelAnimationFrame(raf)
@@ -145,6 +151,7 @@ export function attachChartInteractions(chart: IChartApi, el: HTMLElement, opts:
     el.removeEventListener('pointerup', onPu)
     el.removeEventListener('pointercancel', onPc)
     try { ts.unsubscribeVisibleLogicalRangeChange(onRange); ts.unsubscribeSizeChange(onSize) } catch { /* gráfico já removido */ }
+    try { offReady?.() } catch { /* já removido */ }
     if (dbg) { const w = window as any; w.__qtCharts = (w.__qtCharts || []).filter((c: IChartApi) => c !== chart) }
   }
 }

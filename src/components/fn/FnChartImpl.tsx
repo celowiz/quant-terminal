@@ -6,12 +6,13 @@ import { useEffect, useRef, useState } from 'react'
 import { TrackingModeExitMode, createChart, LineSeries, HistogramSeries, AreaSeries, CandlestickSeries, BaselineSeries, LineStyle, CrosshairMode, createSeriesMarkers } from 'lightweight-charts'
 import { C, MONO, useFit, useFitH } from './kit'
 import { attachChartInteractions } from '../../lib/chartInteract'
+import type { ChartOverlay } from './chartOverlay'
 
 export type Pt = { time: string; value: number; color?: string }
 export type SeriesDef = {
   kind: 'line' | 'hist' | 'area' | 'candle' | 'baseline'
   data: any[]; color?: string; width?: number; title?: string; dashed?: boolean; dotted?: boolean; base?: number
-  lines?: { price: number; color?: string; title?: string; dotted?: boolean }[]
+  lines?: { price: number; color?: string; title?: string; dotted?: boolean; axisLabel?: boolean }[]
   markers?: { time: string; text: string; color?: string; position?: 'aboveBar' | 'belowBar' | 'atPriceTop' | 'atPriceBottom'; shape?: 'arrowDown' | 'arrowUp' | 'circle' | 'square'; size?: number; price?: number }[]
   decimals?: number; pct?: boolean; lastValue?: boolean; locale?: string
 }
@@ -19,7 +20,10 @@ export type PaneDef = { stretch?: number; series: SeriesDef[] }
 
 const fmt = (d = 2, pct = false, loc = numLocale()) => ({ type: 'custom', minMove: 1 / 10 ** d, formatter: (v: number) => v.toLocaleString(loc, { minimumFractionDigits: d, maximumFractionDigits: d }) + (pct ? '%' : '') }) as any
 
-export default function FnChartImpl({ panes, height = 420, log = false, intraday = false, alwaysLegend }: { panes: PaneDef[]; height?: number; log?: boolean; intraday?: boolean; alwaysLegend?: boolean }) {
+export default function FnChartImpl({ panes, height = 420, log = false, intraday = false, alwaysLegend, rightMargin, rightSlack, overlay }: { panes: PaneDef[]; height?: number; log?: boolean; intraday?: boolean; alwaysLegend?: boolean
+  /** margem direita padrão como fração das barras visíveis (ex.: 0,18); sem valor = 3 barras */ rightMargin?: number
+  /** barras extras à direita que o arrasto pode abrir */ rightSlack?: number
+  /** sobreposição desenhada sobre o gráfico (projeções na margem direita) */ overlay?: ChartOverlay }) {
   const ref = useRef<HTMLDivElement | null>(null)
   const fitH = useFitH(height, 120)
   const { active } = useFit()
@@ -60,7 +64,7 @@ export default function FnChartImpl({ panes, height = 420, log = false, intraday
           ser.setData(arr as any)
           maxPts = Math.max(maxPts, arr.length)
         }
-        s.lines?.forEach(l => ser.createPriceLine({ price: l.price, color: l.color || tc('#777'), lineWidth: 1, lineStyle: l.dotted ? LineStyle.SparseDotted : LineStyle.Dashed, axisLabelVisible: true, title: l.title || '' }))
+        s.lines?.forEach(l => ser.createPriceLine({ price: l.price, color: l.color || tc('#777'), lineWidth: 1, lineStyle: l.dotted ? LineStyle.SparseDotted : LineStyle.Dashed, axisLabelVisible: l.axisLabel ?? true, title: l.title || '' }))
         if (s.markers?.length) createSeriesMarkers(ser, s.markers.map(m => ({ time: m.time, position: m.position || 'aboveBar', color: m.color || C.amber, shape: m.shape || 'arrowDown', text: m.text, ...(m.size != null ? { size: m.size } : {}), ...(m.price != null ? { price: m.price } : {}) })).sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0)) as any)
       })
     })
@@ -68,10 +72,12 @@ export default function FnChartImpl({ panes, height = 420, log = false, intraday
     panes.forEach((p, i) => ps[i] && p.stretch && ps[i].setStretchFactor(p.stretch))
     // séries curtas (ex.: 5 anos de receita): sem a folga à direita de 3 barras, que ocupava ~40% do gráfico
     if (maxPts > 0 && maxPts < 40) chart.timeScale().applyOptions({ rightOffset: 0 })
+    // margem direita proporcional (EWAVE): fitContent inclui o rightOffset, então a visão padrão já deixa o espaço
+    if (rightMargin && maxPts > 1) chart.timeScale().applyOptions({ rightOffset: Math.max(3, Math.round(maxPts * rightMargin / (1 - rightMargin))) })
     chart.timeScale().fitContent()
-    const offInteract = attachChartInteractions(chart, el) // duplo clique/toque redefine; limites de zoom
+    const offInteract = attachChartInteractions(chart, el, { rightSlack, onReady: overlay ? (c, main) => overlay(c, main, el) : undefined }) // duplo clique/toque redefine; limites de zoom
     return () => { offInteract(); chart.remove() }
-  }, [panes, log, active])
+  }, [panes, log, active, rightMargin, rightSlack, overlay])
   const [legOpen, setLegOpen] = useState(false)
   if (active && !alwaysLegend) return <div ref={ref} style={{ height: h, position: 'relative' }} />
   const leg = panes.flatMap(p => p.series).filter(s => s.title).map(s => ({ t: s.title as string, c: s.color || (s.kind === 'hist' ? C.blue : s.kind === 'baseline' ? C.up : C.white) }))

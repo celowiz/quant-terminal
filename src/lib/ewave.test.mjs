@@ -146,3 +146,16 @@ test('tamanho das ondas: retração e razões', () => {
   assert.equal(ws[1].ratio, 0.5); assert.equal(ws[2].ratio, 1.6); assert.equal(ws[4].ratio, 1)
   assert.equal(ws[7].ref, 'WA'); assert.equal(ws[7].ratio, 22 / 14)
 })
+
+import { canonicalFn, TICKER_FUNCTIONS, acceptsTicker } from './activeTicker.mjs'
+import { parseCommand } from './command.mjs'
+test('EWAVE: código novo registrado; EWAV (antigo) continua valendo como apelido', () => {
+  assert.ok(TICKER_FUNCTIONS.includes('EWAVE'))
+  assert.ok(!TICKER_FUNCTIONS.includes('EWAV'))
+  assert.equal(canonicalFn('ewav'), 'EWAVE')
+  assert.equal(canonicalFn('GP'), 'GP')
+  assert.equal(acceptsTicker('EWAVE'), true)
+  assert.equal(parseCommand('EWAV', ['SPY'], ['GP', 'EWAVE']).code, 'EWAVE')
+  const c = parseCommand('SPY EWAV', ['SPY'], ['GP', 'EWAVE'])
+  assert.equal(c.code, 'EWAVE'); assert.equal(c.ticker, 'SPY')
+})

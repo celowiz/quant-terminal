@@ -1,14 +1,15 @@
 'use client'
-/** EWAV — Ondas de Elliott (contagem automática, determinística). Lógica em lib/ewave.mjs; gráfico = FnChart (candles +
+/** EWAVE — Ondas de Elliott (contagem automática, determinística). Lógica em lib/ewave.mjs; gráfico = FnChart (candles +
  *  rótulos por grau + trajetórias + níveis projetados), com o duplo clique/roda de lib/chartInteract.ts. */
 import React, { useEffect, useMemo, useState } from 'react'
 import { tc } from '../../lib/themeRuntime'
 import { getPrices, type Price } from '../../lib/static'
 import { lang } from '../../lib/settings'
-import { FnScreen, Panel, Btns, Field, Loading, C, nf, dBR, short, isoMinus, useFitH } from '../../components/fn/kit'
+import { FnScreen, Panel, Btns, Field, Loading, C, nf, dBR, short, isoMinus, useFitH, useDesktop } from '../../components/fn/kit'
 import FnChart, { type PaneDef, type SeriesDef } from '../../components/fn/FnChart'
 import { analyze, channel, projPath, rsiDivergence, waveSizes, MIN_SCORE, type Analysis, type Count, type LPivot, type Proj, type Sub } from '../../lib/ewave.mjs'
 import { rsi } from '../../lib/quant'
+import { marginOverlay, type MarginLine, type MarginPath } from '../../components/fn/chartOverlay'
 
 const L = (en: string, pt: string) => (lang() === 'pt' ? pt : en)
 type Sens = 'fine' | 'normal' | 'coarse'
@@ -24,17 +25,6 @@ const DEG_COLOR = [tc('#FF5252'), tc('#26E0D0'), tc('#FFA028')]
 const DEG_NAME: [string, string][] = [['Major', 'Maior'], ['Intermediate', 'Intermediário'], ['Minor', 'Menor']]
 const DIV_COLOR = tc('#FFE14D')
 /** datas futuras (dias úteis no diário, +7 dias no semanal) para canais e projeções */
-const futureDates = (last: string, n: number, tf: 'd' | 'w') => {
-  const out: string[] = []
-  const d = new Date(last + 'T00:00:00Z')
-  while (out.length < n) {
-    d.setUTCDate(d.getUTCDate() + (tf === 'w' ? 7 : 1))
-    const wd = d.getUTCDay()
-    if (tf === 'd' && (wd === 0 || wd === 6)) continue
-    out.push(d.toISOString().slice(0, 10))
-  }
-  return out
-}
 const PROJ_COLOR: Record<Proj['kind'], string> = { target: tc('#3DDC84'), retr: tc('#4FC3F7'), invalid: tc('#FF4D4D'), zone: tc('#9a9a9a'), cap: tc('#C77DFF') }
 
 function useBars(ticker: string, tf: 'd' | 'w') {
@@ -93,7 +83,7 @@ const projText = (p: Proj) => {
   return `${w} ${r} × ${p.base.slice(1)}`
 }
 
-export function EWAVView({ ticker }: { ticker: string }) {
+export function EWAVEView({ ticker }: { ticker: string }) {
   const [period, setPeriod] = useState('2A')
   const [tf, setTf] = useState<'d' | 'w'>('d')
   const [sens, setSens] = useState<Sens>('normal')
@@ -101,6 +91,7 @@ export function EWAVView({ ticker }: { ticker: string }) {
   const [showAlt, setShowAlt] = useState(false)
   const { rows: all, err } = useBars(ticker, tf)
   const sideH = useFitH(600, 200)
+  const desk = useDesktop()
   const calc = useMemo(() => {
     if (!all?.length) return null
     const from = since(all[all.length - 1].time, period)
@@ -111,9 +102,8 @@ export function EWAVView({ ticker }: { ticker: string }) {
     const a = rows.length >= 30 ? analyze(rows, sens) : null
     const b = a?.best ?? null
     const pp = projPath(b)
-    const ext = Math.max(10, Math.round(rows.length * 0.12), pp ? pp.to.i - (rows.length - 1) + 3 : 0)
-    const fut = futureDates(rows[rows.length - 1].time, ext, tf)
-    const T = (i: number) => (i < rows.length ? rows[i].time : fut[Math.min(fut.length - 1, i - rows.length)])
+    // nada é desenhado além do último candle nas séries: canal e caminho projetado vão para a sobreposição da margem direita
+    const T = (i: number) => rows[Math.min(i, rows.length - 1)].time
     const markers: NonNullable<SeriesDef['markers']> = []
     const mk = (pts: LPivot[], deg: 0 | 1 | 2) => pts.forEach(p => {
       const text = waveText(p.label, deg)
@@ -135,25 +125,17 @@ export function EWAVView({ ticker }: { ticker: string }) {
         a!.minors.forEach((mn, k) => { mk(mn.pts, 2); extra.push(line(mn.pts, DEG_COLOR[2], 1, k === a!.minors.length - 1 ? { title: degTitle(2, mn.pts), lastValue: true } : {})) })
       }
       if (showAlt && a!.alt) extra.push(line(a!.alt.pts, tc('#9a9a9a'), 1, { dashed: true, title: L('Alternate', 'Alternativa') }))
-      // canal do impulso, projetado para a frente
+      // canal do impulso (só até o último candle; a continuação fica na margem direita)
       const ch = channel(b)
       if (ch) {
-        const end = rows.length - 1 + ext
+        const end = rows.length - 1
         extra.push(line([{ i: ch.from, p: ch.base(ch.from) }, { i: end, p: ch.base(end) }].filter(q => q.p > 0), tc('rgba(255,82,82,0.55)'), 1, { dashed: true }))
         extra.push(line([{ i: ch.from, p: ch.top(ch.from) }, { i: end, p: ch.top(end) }].filter(q => q.p > 0), tc('rgba(255,82,82,0.55)'), 1, { dashed: true }))
       }
-      // próxima onda esperada (pontilhado + seta no alvo)
-      if (pp) {
-        const s = line([pp.from, pp.to], DEG_COLOR[0], 1, { dotted: true, title: `${L('Next', 'Próxima')} ${waveText(pp.wave, 0)} ${nf(pp.to.p)}` })
-        s.markers = [{ time: T(pp.to.i), text: `${waveText(pp.wave, 0)}?`, color: DEG_COLOR[0], position: pp.to.p >= pp.from.p ? 'aboveBar' : 'belowBar', shape: pp.to.p >= pp.from.p ? 'arrowUp' : 'arrowDown', size: 1 }]
-        extra.push(s)
-      }
-      // pivôs-chave do grau maior (início, 1, 3, 5, A, C) + projeções
+      // pivôs-chave do grau maior (início, 1, 3, 5, A, C): linha pontilhada, sem etiqueta no eixo (o eixo fica só com
+      // o último preço e um valor por grau)
       const key = b.pts.filter(p => ['0', '1', '3', '5', 'A', 'C'].includes(p.label))
-      series[0].lines = [
-        ...key.map(p => ({ price: p.p, color: tc('rgba(255,82,82,0.75)'), title: waveText(p.label, 0) || L('start', 'início'), dotted: true })),
-        ...a!.proj.slice(0, 6).map(p => ({ price: p.price, color: PROJ_COLOR[p.kind], title: projText(p) })),
-      ]
+      series[0].lines = key.map(p => ({ price: p.p, color: tc('rgba(255,82,82,0.45)'), title: '', dotted: true, axisLabel: false }))
       div = rsiDivergence(b, rows, rs)
       if (div?.divergence) extra.push(line([{ i: div.i3, p: div.p3 }, { i: div.i5, p: div.p5 }], DIV_COLOR, 1, { dashed: true }))
     }
@@ -163,13 +145,19 @@ export function EWAVView({ ticker }: { ticker: string }) {
     if (div?.divergence) rsiS.push(line([{ i: div.i3, p: div.r3 }, { i: div.i5, p: div.r5 }], DIV_COLOR, 2, { dashed: true, decimals: 1,
       markers: [{ time: T(div.i5), text: L('div.', 'div.'), color: DIV_COLOR, position: 'aboveBar', shape: 'arrowDown', size: 0.6 }] }))
     const panes: PaneDef[] = [{ stretch: 0.74, series: [...series, ...extra] }, { stretch: 0.26, series: rsiS }]
-    return { rows, a, panes, div, pp }
+    // margem direita: níveis projetados (linhas + texto dentro do gráfico) e caminho até a próxima onda
+    const lv: MarginLine[] = a ? a.proj.slice(0, 6).map(p => ({ price: p.price, color: PROJ_COLOR[p.kind], text: `${projText(p)} ${nf(p.price)}`, strong: p.kind === 'target' })) : []
+    const last = rows.length - 1
+    // caminho pontilhado: do último candle (fechamento) até o alvo da próxima onda, dentro da margem direita
+    const mp: MarginPath | null = pp ? { from: { i: last, p: rows[last].close }, to: { i: Math.max(pp.to.i, last + 3), p: pp.to.p }, color: DEG_COLOR[0], label: waveText(pp.wave, 0) } : null
+    const overlay = marginOverlay(last, lv, mp)
+    return { rows, a, panes, div, pp, overlay }
   }, [all, period, sens, showSubs, showAlt, ticker, tf])
 
   const note = useMemo(() => L(
     'Automatic, rule-based wave count on daily or weekly bars of the selected period. Educational and subjective: not a recommendation.',
     'Contagem automática de ondas, baseada em regras, nas barras diárias ou semanais do período. Educacional e subjetiva: não é recomendação.'), [])
-  if (!calc) return <FnScreen code="EWAV" ticker={ticker} note={note}><Loading err={err} /></FnScreen>
+  if (!calc) return <FnScreen code="EWAVE" ticker={ticker} note={note}><Loading err={err} /></FnScreen>
   const { a, rows } = calc
   const b = a?.best ?? null
   const last = rows[rows.length - 1]
@@ -177,7 +165,7 @@ export function EWAVView({ ticker }: { ticker: string }) {
     <button data-ew-toggle={k} aria-pressed={on} onClick={() => set(!on)} className="px-2 py-[1px] text-[12px] border"
       style={{ borderColor: C.line, background: on ? C.amber : 'transparent', color: on ? tc('#000') : C.amber }}>{L(en, pt)}</button>)
   return (
-    <FnScreen code="EWAV" ticker={ticker} title={L('Elliott Wave (auto count)', 'Ondas de Elliott (contagem automática)')} ownTitle note={note}
+    <FnScreen code="EWAVE" ticker={ticker} title={L('Elliott Wave (auto count)', 'Ondas de Elliott (contagem automática)')} ownTitle note={note}
       right={<>
         <Field label={L('Bars', 'Barras')}><Btns opts={[{ v: 'd', l: L('Daily', 'Diário') }, { v: 'w', l: L('Weekly', 'Semanal') }]} value={tf} onChange={setTf} /></Field>
         <Field label={L('Degree', 'Grau')}><Btns opts={[{ v: 'fine', l: L('Fine', 'Fino') }, { v: 'normal', l: L('Normal', 'Normal') }, { v: 'coarse', l: L('Large', 'Amplo') }]} value={sens} onChange={setSens} /></Field>
@@ -192,7 +180,7 @@ export function EWAVView({ ticker }: { ticker: string }) {
         <span>{L('Score', 'Pontuação')} <b data-ew-score style={{ color: b ? C.amber : C.muted }}>{b ? `${b.score}/100 · ${conf(b.score)}` : '—'}</b></span>
       </div>
       <div className="grid gap-2 fn-grid" style={{ gridTemplateColumns: '1fr 300px' }}>
-        <FnChart panes={calc.panes} height={600} alwaysLegend />
+        <FnChart panes={calc.panes} height={600} alwaysLegend rightMargin={desk ? 0.18 : 0.3} rightSlack={Math.round(calc.rows.length * 0.6)} overlay={calc.overlay} />
         <div className="overflow-y-auto space-y-2 text-[12px]" style={{ maxHeight: sideH }} data-ew-side>
           {b && <W35 b={b} div={calc.div} pp={calc.pp} />}
           <Panel title={L('Current count', 'Contagem atual')}>
