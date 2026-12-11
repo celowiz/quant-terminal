@@ -15,6 +15,7 @@ export const FUNCTION_LIST: FunctionItem[] = [
   { code: 'RSI', desc: 'RSI Indicator', pt: 'Indicador RSI', cat: 'charts' },
   { code: 'SEAG', desc: 'Seasonality Graph', pt: 'Gráfico de sazonalidade', cat: 'charts' },
   { code: 'SEAH', desc: 'Seasonality Heatmap', pt: 'Mapa de calor de sazonalidade', cat: 'charts' },
+  { code: 'EWAV', desc: 'Elliott Wave (auto count)', pt: 'Ondas de Elliott (contagem automática)', cat: 'charts' },
   { code: 'RRG', desc: 'Relative Rotation Graph', pt: 'Gráfico de rotação relativa', cat: 'charts' },
   { code: 'CDIE', desc: 'CDI/Copom Expectations (DI1)', pt: 'Expectativas CDI/Copom (DI1)', cat: 'rates' },
   { code: 'GC', desc: 'Yield Curves (BR/US)', pt: 'Curvas de juros (BR/EUA)', cat: 'rates' },

@@ -41,6 +41,7 @@ const VIEWS: Record<string, V> = {
   RV: dynamic(() => import('./rv/[ticker]/View'), { ssr: false }) as V,
   SEAG: dynamic(() => import('./seag/[ticker]/View'), { ssr: false }) as V,
   SEAH: dynamic(() => import('./seah/[ticker]/View'), { ssr: false }) as V,
+  EWAV: dynamic(() => import('./ewav/[ticker]/View'), { ssr: false }) as V,
   SPLIT: dynamic(() => import('./split/[ticker]/View'), { ssr: false }) as V,
   TRA: dynamic(() => import('./tra/[ticker]/View'), { ssr: false }) as V,
   VAL: dynamic(() => import('./val/[ticker]/View'), { ssr: false }) as V,

@@ -4,7 +4,7 @@ import { isTicker } from './safe.mjs'
 
 /** Funções que aceitam ativo (têm rota /fn/[ticker] gerada a partir de data/tickers.json). */
 export const TICKER_FUNCTIONS = [
-  'GP', 'GPL', 'GPC', 'GIP', 'GR', 'MACD', 'RSI', 'SEAG', 'SEAH',
+  'GP', 'GPL', 'GPC', 'GIP', 'GR', 'MACD', 'RSI', 'SEAG', 'SEAH', 'EWAV',
   'DES', 'CN', 'CF', 'FUND', 'FA', 'VAL', 'RV', 'HDS', 'OMON', 'OVME', 'EVTS',
   'HP', 'TRA', 'COMP', 'DY', 'DVD', 'SPLIT', 'BETA', 'VOL', 'HS', 'HRA', 'MRR',
   'DCF', 'OSA', 'IVS',
