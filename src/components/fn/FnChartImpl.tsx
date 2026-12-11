@@ -5,6 +5,7 @@ import { numLocale, lang } from '../../lib/settings'
 import { useEffect, useRef, useState } from 'react'
 import { TrackingModeExitMode, createChart, LineSeries, HistogramSeries, AreaSeries, CandlestickSeries, BaselineSeries, LineStyle, CrosshairMode, createSeriesMarkers } from 'lightweight-charts'
 import { C, MONO, useFit, useFitH } from './kit'
+import { attachChartInteractions } from '../../lib/chartInteract'
 
 export type Pt = { time: string; value: number; color?: string }
 export type SeriesDef = {
@@ -68,7 +69,8 @@ export default function FnChartImpl({ panes, height = 420, log = false, intraday
     // séries curtas (ex.: 5 anos de receita): sem a folga à direita de 3 barras, que ocupava ~40% do gráfico
     if (maxPts > 0 && maxPts < 40) chart.timeScale().applyOptions({ rightOffset: 0 })
     chart.timeScale().fitContent()
-    return () => chart.remove()
+    const offInteract = attachChartInteractions(chart, el) // duplo clique/toque redefine; limites de zoom
+    return () => { offInteract(); chart.remove() }
   }, [panes, log, active])
   const [legOpen, setLegOpen] = useState(false)
   if (active && !alwaysLegend) return <div ref={ref} style={{ height: h, position: 'relative' }} />

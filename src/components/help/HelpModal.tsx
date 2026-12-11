@@ -49,6 +49,8 @@ export default function HelpModal({ code, onClose }: { code: string; onClose: ()
     window.addEventListener('keydown', k); box.current?.focus()
     return () => window.removeEventListener('keydown', k)
   }, [onClose])
+  // dica do duplo clique aparece quando há um gráfico na tela (marcado por attachChartInteractions)
+  const hasChart = typeof document !== 'undefined' && !!document.querySelector('[data-qt-chart]')
   const note = reg?.code?.toUpperCase() === c ? reg.note : undefined
   const intro = doc ? (pt ? doc.pt : doc.en) : fi ? `${pt ? fi.pt : fi.desc}.` : (pt ? HELP.HOME.pt : HELP.HOME.en)
   return (
@@ -69,6 +71,7 @@ export default function HelpModal({ code, onClose }: { code: string; onClose: ()
               {(pt ? f.pt : f.en) && <div className="pb-1 text-[12px] text-[#9a9a9a]">{pt ? f.pt : f.en}</div>}
             </div>)}
           </div> : null}
+          {hasChart && <div data-help-chart><div className="text-[12px] font-bold text-[#FFA028]">{t('help.chart')}</div><div className="text-[12px] text-[#bdbdbd]">{t('help.chartHint')}</div></div>}
           {note && <div><div className="text-[12px] font-bold text-[#FFA028]">{t('help.notes')}</div><div className="text-[12px] text-[#bdbdbd]">{tr(note)}</div></div>}
           {refs.length > 0 && <div data-help-refs><div className="text-[12px] font-bold text-[#FFA028]">{t('ref.title')}</div>
             <ul className="text-[12px] text-[#bdbdbd]">{refs.map(r => <li key={r.path}>
