@@ -1,7 +1,7 @@
 'use client'
 /** EWAVE — Ondas de Elliott (contagem automática, determinística). Lógica em lib/ewave.mjs; gráfico = FnChart (candles +
  *  rótulos por grau + trajetórias + níveis projetados), com o duplo clique/roda de lib/chartInteract.ts. */
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { tc } from '../../lib/themeRuntime'
 import { getPrices, type Price } from '../../lib/static'
 import { lang } from '../../lib/settings'
@@ -9,7 +9,7 @@ import { FnScreen, Panel, Btns, Field, Loading, C, nf, dBR, short, isoMinus, use
 import FnChart, { type PaneDef, type SeriesDef } from '../../components/fn/FnChart'
 import { analyze, channel, projPath, rsiDivergence, waveSizes, MIN_SCORE, type Analysis, type Count, type LPivot, type Proj, type Sub } from '../../lib/ewave.mjs'
 import { rsi } from '../../lib/quant'
-import { marginOverlay, type MarginLine, type MarginPath } from '../../components/fn/chartOverlay'
+import { marginOverlay, type ChartOverlay, type MarginLine, type MarginPath } from '../../components/fn/chartOverlay'
 
 const L = (en: string, pt: string) => (lang() === 'pt' ? pt : en)
 type Sens = 'fine' | 'normal' | 'coarse'
@@ -83,23 +83,90 @@ const projText = (p: Proj) => {
   return `${w} ${r} × ${p.base.slice(1)}`
 }
 
+/** desloca os índices de uma análise feita num recorte de volta para os índices das barras do período */
+function shiftAnalysis(a: Analysis, off: number): Analysis {
+  if (!off) return a
+  const P = <T extends { i: number }>(p: T): T => ({ ...p, i: p.i + off })
+  const C = (c: Count | null) => (c ? { ...c, pts: c.pts.map(P) } : null)
+  const S = <T extends Sub>(x: T): T => ({ ...x, pts: x.pts.map(P) })
+  return {
+    ...a, pivots: a.pivots.map(P), best: C(a.best), alt: C(a.alt), subs: a.subs.map(S), minors: a.minors.map(S),
+    current: a.current ? { ...a.current, from: P(a.current.from) } : null,
+  }
+}
+
 export function EWAVEView({ ticker }: { ticker: string }) {
-  const [period, setPeriod] = useState('2A')
+  // período por tipo de barra: diário começa em 2A; semanal em 5A (2A semanal tem poucas barras e quase nunca dá contagem)
+  const [periods, setPeriods] = useState<{ d: string; w: string }>({ d: '2A', w: '5A' })
   const [tf, setTf] = useState<'d' | 'w'>('d')
+  const period = periods[tf]
+  const setPeriod = (v: string) => setPeriods(p => ({ ...p, [tf]: v }))
+  const [locked, setLocked] = useState(false)
+  const lockedRef = useRef(locked); lockedRef.current = locked
+  // janela visível escolhida pelo zoom/arrasto (índices nas barras do período); null = período inteiro
+  const [win, setWin] = useState<{ lo: number; hi: number } | null>(null)
+  const winRef = useRef(win); winRef.current = win
   const [sens, setSens] = useState<Sens>('normal')
+  useEffect(() => { setWin(null) }, [period, tf, sens, ticker])
   const [showSubs, setShowSubs] = useState(true)
   const [showAlt, setShowAlt] = useState(false)
   const { rows: all, err } = useBars(ticker, tf)
   const sideH = useFitH(600, 200)
   const desk = useDesktop()
+  const cache = useRef(new Map<string, Analysis | null>())
+  // zoom/arrasto: depois de ~350 ms parado, recalcula a contagem só com as barras visíveis
+  const rowsLenRef = useRef(0)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const lastRange = useRef<{ from: number; to: number } | null>(null)
+  const applyRange = useCallback(() => {
+    const r = lastRange.current
+    if (lockedRef.current || !r) return
+    const n = rowsLenRef.current
+      if (!n) return
+      const lo = Math.max(0, Math.ceil(r.from - 0.5)), hi = Math.min(n - 1, Math.floor(r.to + 0.5))
+      const full = lo <= 1 && hi >= n - 2
+      const cur = winRef.current
+      if (full) { if (cur) setWin(null); return }
+      if (hi - lo + 1 < 30) return
+      if (cur && Math.abs(cur.lo - lo) <= 1 && Math.abs(cur.hi - hi) <= 1) return
+      setWin({ lo, hi })
+  }, [])
+  const onRange = useCallback((r: { from: number; to: number } | null) => {
+    if (r) lastRange.current = { from: r.from, to: r.to }
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = setTimeout(applyRange, 350)
+  }, [applyRange])
+  // destravar: aplica a faixa visível atual
+  useEffect(() => { if (!locked) applyRange() }, [locked, applyRange])
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
+  const noCountMsg = L(
+    'No Elliott count passes the rules here. Try a longer period (5Y or Max), a finer degree, or zoom into a smaller range.',
+    'Nenhuma contagem de Elliott passa nas regras aqui. Tente um período maior (5A ou Máx), um grau mais fino ou dê zoom numa faixa menor.')
   const calc = useMemo(() => {
     if (!all?.length) return null
     const from = since(all[all.length - 1].time, period)
     const off = all.findIndex(r => r.time >= from)
-    const rows = all.slice(Math.max(0, off))
+    let rows = all.slice(Math.max(0, off))
     const rsiAll = rsi(all.map(r => r.close), 14)
-    const rs = rsiAll.slice(Math.max(0, off))
-    const a = rows.length >= 30 ? analyze(rows, sens) : null
+    const rs = rsiAll.slice(all.length - rows.length)
+    // barras analisadas: a janela visível (zoom/arrasto) ou o período inteiro
+    const lo = win ? Math.max(0, Math.min(win.lo, rows.length - 1)) : 0
+    const hi = win ? Math.max(lo, Math.min(win.hi, rows.length - 1)) : rows.length - 1
+    const sub = win ? rows.slice(lo, hi + 1) : rows
+    const ck = `${ticker}|${tf}|${sens}|${period}|${rows.length}|${rows[rows.length - 1]?.time}|${lo}|${hi}`
+    let a: Analysis | null
+    if (cache.current.has(ck)) a = cache.current.get(ck)!
+    else {
+      a = sub.length >= 30 ? analyze(sub, sens) : null
+      if (a && win) a = shiftAnalysis(a, lo)
+      cache.current.set(ck, a)
+      if (cache.current.size > 80) cache.current.delete(cache.current.keys().next().value as string)
+    }
+    // semanal sem contagem no período escolhido (5A): tenta o histórico completo
+    if (!win && tf === 'w' && period === '5A' && !a?.best && rows.length < all.length) {
+      const full = analyze(all, sens)
+      if (full?.best) { rows = all; a = full }
+    }
     const b = a?.best ?? null
     const pp = projPath(b)
     // nada é desenhado além do último candle nas séries: canal e caminho projetado vão para a sobreposição da margem direita
@@ -150,17 +217,37 @@ export function EWAVEView({ ticker }: { ticker: string }) {
     const last = rows.length - 1
     // caminho pontilhado: do último candle (fechamento) até o alvo da próxima onda, dentro da margem direita
     const mp: MarginPath | null = pp ? { from: { i: last, p: rows[last].close }, to: { i: Math.max(pp.to.i, last + 3), p: pp.to.p }, color: DEG_COLOR[0], label: waveText(pp.wave, 0) } : null
-    const overlay = marginOverlay(last, lv, mp)
-    return { rows, a, panes, div, pp, overlay }
-  }, [all, period, sens, showSubs, showAlt, ticker, tf])
+    const margin = marginOverlay(last, lv, mp)
+    // sobreposição da margem + aviso quando não há contagem + aviso da faixa visível analisada
+    const overlay: ChartOverlay = (chart, main, el) => {
+      const off = margin(chart, main, el)
+      const ts = chart.timeScale()
+      ts.subscribeVisibleLogicalRangeChange(onRange)
+      const notes: HTMLDivElement[] = []
+      const note = (text: string, top: string, attr: string) => {
+        const d = document.createElement('div')
+        d.setAttribute(attr, '')
+        d.textContent = text
+        d.style.cssText = `position:absolute;left:8px;top:${top};z-index:4;pointer-events:none;max-width:70%;font-size:11px;line-height:15px;padding:3px 6px;border:1px solid rgba(255,160,40,0.6);background:rgba(0,0,0,0.72);color:#FFA028`
+        el.appendChild(d); notes.push(d)
+      }
+      if (!b) note(noCountMsg, '8px', 'data-ew-nocount')
+      if (win) note(`${L('Count on visible range', 'Contagem na faixa visível')}: ${dBR(rows[lo].time)} → ${dBR(rows[hi].time)}${locked ? L(' · locked', ' · travada') : ''}`, b ? '8px' : '52px', 'data-ew-window')
+      return () => { try { ts.unsubscribeVisibleLogicalRangeChange(onRange) } catch { /* removido */ } ; notes.forEach(n => n.remove()); off?.() }
+    }
+    return { rows, a, panes, div, pp, overlay, lo, hi }
+  }, [all, period, sens, showSubs, showAlt, ticker, tf, win, locked, onRange, noCountMsg])
 
   const note = useMemo(() => L(
     'Automatic, rule-based wave count on daily or weekly bars of the selected period. Educational and subjective: not a recommendation.',
     'Contagem automática de ondas, baseada em regras, nas barras diárias ou semanais do período. Educacional e subjetiva: não é recomendação.'), [])
+  rowsLenRef.current = calc?.rows.length ?? 0
   if (!calc) return <FnScreen code="EWAVE" ticker={ticker} note={note}><Loading err={err} /></FnScreen>
   const { a, rows } = calc
   const b = a?.best ?? null
   const last = rows[rows.length - 1]
+  // nenhuma data de pivô pode passar da última barra (defensivo)
+  const dt = (i: number) => { const t = rows[Math.max(0, Math.min(rows.length - 1, i))]?.time ?? last.time; return dBR(t > last.time ? last.time : t) }
   const tog = (on: boolean, set: (v: boolean) => void, en: string, pt: string, k: string) => (
     <button data-ew-toggle={k} aria-pressed={on} onClick={() => set(!on)} className="px-2 py-[1px] text-[12px] border"
       style={{ borderColor: C.line, background: on ? C.amber : 'transparent', color: on ? tc('#000') : C.amber }}>{L(en, pt)}</button>)
@@ -171,6 +258,7 @@ export function EWAVEView({ ticker }: { ticker: string }) {
         <Field label={L('Degree', 'Grau')}><Btns opts={[{ v: 'fine', l: L('Fine', 'Fino') }, { v: 'normal', l: L('Normal', 'Normal') }, { v: 'coarse', l: L('Large', 'Amplo') }]} value={sens} onChange={setSens} /></Field>
         {tog(showSubs, setShowSubs, 'Sub-waves', 'Subondas', 'subs')}
         {tog(showAlt, setShowAlt, 'Alternate', 'Alternativa', 'alt')}
+        {tog(locked, setLocked, 'Lock count', 'Travar contagem', 'lock')}
         <Btns opts={PERIODS} value={period} onChange={setPeriod} />
       </>} wrap>
       <div className="flex flex-wrap gap-x-4 px-1 pb-1 text-[12px]" data-ew-head>
@@ -180,15 +268,15 @@ export function EWAVEView({ ticker }: { ticker: string }) {
         <span>{L('Score', 'Pontuação')} <b data-ew-score style={{ color: b ? C.amber : C.muted }}>{b ? `${b.score}/100 · ${conf(b.score)}` : '—'}</b></span>
       </div>
       <div className="grid gap-2 fn-grid" style={{ gridTemplateColumns: '1fr 300px' }}>
-        <FnChart panes={calc.panes} height={600} alwaysLegend rightMargin={desk ? 0.18 : 0.3} rightSlack={Math.round(calc.rows.length * 0.6)} overlay={calc.overlay} />
+        <FnChart panes={calc.panes} height={600} alwaysLegend rightMargin={desk ? 0.18 : 0.3} rightSlack={Math.round(calc.rows.length * 0.6)} overlay={calc.overlay} viewKey={`${ticker}|${tf}|${period}`} />
         <div className="overflow-y-auto space-y-2 text-[12px]" style={{ maxHeight: sideH }} data-ew-side>
           {b && <W35 b={b} div={calc.div} pp={calc.pp} />}
           <Panel title={L('Current count', 'Contagem atual')}>
-            {!b ? <div className="px-2 py-2" style={{ color: C.muted }}>— {L(`No count passes the rules with score ≥ ${MIN_SCORE} at this degree. Try another degree, period or bar size.`, `Nenhuma contagem passa nas regras com pontuação ≥ ${MIN_SCORE} neste grau. Tente outro grau, período ou barra.`)}</div> : (
+            {!b ? <div className="px-2 py-2" data-ew-nocount-panel style={{ color: C.amber }}>{noCountMsg}</div> : (
               <table className="w-full"><tbody>
                 {b.pts.map(p => <tr key={p.i + p.label} className="border-b" style={{ borderColor: C.line }}>
                   <td className="px-2" style={{ color: DEG_COLOR[0] }}>{waveText(p.label, 0) || L('start', 'início')}</td>
-                  <td className="px-1" style={{ color: C.muted }}>{dBR(rows[p.i].time)}{p.prov ? ' *' : ''}</td>
+                  <td className="px-1" style={{ color: C.muted }}>{dt(p.i)}{p.prov ? ' *' : ''}</td>
                   <td className="px-2 text-right">{nf(p.p)}</td></tr>)}
               </tbody></table>)}
             {b?.diagonal && <div className="px-2 py-1" style={{ color: C.muted }}>{L('Ending/leading diagonal (overlap allowed).', 'Diagonal (sobreposição permitida).')}</div>}
@@ -202,7 +290,7 @@ export function EWAVEView({ ticker }: { ticker: string }) {
           {b && <Panel title={L('Wave sizes', 'Tamanho das ondas')}>
             <table className="w-full" data-ew-sizes><thead><tr style={{ color: C.muted }}><th className="px-1 text-left">{L('Wave', 'Onda')}</th><th className="text-right">Δ</th><th className="text-right">Δ%</th><th className="text-right">{L('Bars', 'Barras')}</th><th className="px-1 text-right">{L('Ratio', 'Razão')}</th></tr></thead>
               <tbody>{[...waveSizes(b.pts).map(w => ({ ...w, deg: 0 as const })), ...(showSubs ? (a!.subs[a!.subs.length - 1] ? waveSizes(a!.subs[a!.subs.length - 1].pts).map(w => ({ ...w, deg: 1 as const })) : []) : [])].map((w, k) =>
-                <tr key={k} className="border-b" style={{ borderColor: C.line }} title={`${L(...DEG_NAME[w.deg])} · ${dBR(rows[w.from.i].time)} → ${dBR(rows[w.to.i].time)} · ${nf(w.from.p)} → ${nf(w.to.p)}`}>
+                <tr key={k} className="border-b" style={{ borderColor: C.line }} title={`${L(...DEG_NAME[w.deg])} · ${dt(w.from.i)} → ${dt(w.to.i)} · ${nf(w.from.p)} → ${nf(w.to.p)}`}>
                   <td className="px-1" style={{ color: DEG_COLOR[w.deg] }}>{waveText(w.label, w.deg)}</td>
                   <td className="text-right">{w.abs > 0 ? '+' : ''}{nf(w.abs)}</td>
                   <td className="text-right" style={{ color: (w.pct ?? 0) >= 0 ? C.up : C.down }}>{w.pct == null ? '—' : `${w.pct > 0 ? '+' : ''}${nf(w.pct * 100, 1)}%`}</td>
@@ -220,7 +308,7 @@ export function EWAVEView({ ticker }: { ticker: string }) {
           <Panel title={L('Alternate count', 'Contagem alternativa')}>
             <div className="px-2 py-1" data-ew-alt>{a?.alt ? <>
               <div>{a.alt.pts.filter(p => p.label !== '0').map(p => waveText(p.label, 0)).join(' ')} · {L('score', 'pontuação')} {a.alt.score}/100</div>
-              <div style={{ color: C.muted }}>{L('Ends', 'Termina')} {dBR(rows[a.alt.pts[a.alt.pts.length - 1].i].time)} · {L('next', 'próxima')}: {a.alt.m < 8 ? waveText(['0', '1', '2', '3', '4', '5', 'A', 'B', 'C'][a.alt.m + 1], 0) : '—'}</div>
+              <div style={{ color: C.muted }}>{L('Ends', 'Termina')} {dt(a.alt.pts[a.alt.pts.length - 1].i)} · {L('next', 'próxima')}: {a.alt.m < 8 ? waveText(['0', '1', '2', '3', '4', '5', 'A', 'B', 'C'][a.alt.m + 1], 0) : '—'}</div>
             </> : '—'}</div>
           </Panel>
           {showSubs && <Panel title={L('Sub-waves', 'Subondas')}>
