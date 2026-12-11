@@ -10,9 +10,9 @@ import { attachChartInteractions } from '../../lib/chartInteract'
 export type Pt = { time: string; value: number; color?: string }
 export type SeriesDef = {
   kind: 'line' | 'hist' | 'area' | 'candle' | 'baseline'
-  data: any[]; color?: string; width?: number; title?: string; dashed?: boolean; base?: number
-  lines?: { price: number; color?: string; title?: string }[]
-  markers?: { time: string; text: string; color?: string; position?: 'aboveBar' | 'belowBar'; shape?: 'arrowDown' | 'arrowUp' | 'circle' | 'square' }[]
+  data: any[]; color?: string; width?: number; title?: string; dashed?: boolean; dotted?: boolean; base?: number
+  lines?: { price: number; color?: string; title?: string; dotted?: boolean }[]
+  markers?: { time: string; text: string; color?: string; position?: 'aboveBar' | 'belowBar' | 'atPriceTop' | 'atPriceBottom'; shape?: 'arrowDown' | 'arrowUp' | 'circle' | 'square'; size?: number; price?: number }[]
   decimals?: number; pct?: boolean; lastValue?: boolean; locale?: string
 }
 export type PaneDef = { stretch?: number; series: SeriesDef[] }
@@ -47,7 +47,7 @@ export default function FnChartImpl({ panes, height = 420, log = false, intraday
         const priceFormat = fmt(s.decimals ?? 2, s.pct, s.locale)
         const common = { priceFormat, priceLineVisible: false, lastValueVisible: s.lastValue ?? true, title: active && !alwaysLegend ? s.title || '' : '' } // mobile: nome da série fica na legenda acima do gráfico, não sobre o plot
         let ser: any
-        if (s.kind === 'line') ser = chart.addSeries(LineSeries, { ...common, color: s.color || C.white, lineWidth: (s.width || 1) as any, lineStyle: s.dashed ? LineStyle.Dashed : LineStyle.Solid, crosshairMarkerVisible: true }, pi)
+        if (s.kind === 'line') ser = chart.addSeries(LineSeries, { ...common, color: s.color || C.white, lineWidth: (s.width || 1) as any, lineStyle: s.dotted ? LineStyle.Dotted : s.dashed ? LineStyle.Dashed : LineStyle.Solid, crosshairMarkerVisible: true }, pi)
         else if (s.kind === 'hist') ser = chart.addSeries(HistogramSeries, { ...common, color: s.color || C.blue }, pi)
         else if (s.kind === 'area') ser = chart.addSeries(AreaSeries, { ...common, lineColor: s.color || C.white, lineWidth: 2, topColor: tc('rgba(47,123,255,0.28)'), bottomColor: tc('rgba(47,123,255,0.02)') }, pi)
         else if (s.kind === 'baseline') ser = chart.addSeries(BaselineSeries, { ...common, baseValue: { type: 'price', price: s.base ?? 0 }, topLineColor: C.up, bottomLineColor: C.down, topFillColor1: tc('rgba(61,220,132,0.25)'), topFillColor2: tc('rgba(61,220,132,0.02)'), bottomFillColor1: tc('rgba(255,77,77,0.02)'), bottomFillColor2: tc('rgba(255,77,77,0.25)') }, pi)
@@ -60,8 +60,8 @@ export default function FnChartImpl({ panes, height = 420, log = false, intraday
           ser.setData(arr as any)
           maxPts = Math.max(maxPts, arr.length)
         }
-        s.lines?.forEach(l => ser.createPriceLine({ price: l.price, color: l.color || tc('#777'), lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: l.title || '' }))
-        if (s.markers?.length) createSeriesMarkers(ser, s.markers.map(m => ({ time: m.time, position: m.position || 'aboveBar', color: m.color || C.amber, shape: m.shape || 'arrowDown', text: m.text })) as any)
+        s.lines?.forEach(l => ser.createPriceLine({ price: l.price, color: l.color || tc('#777'), lineWidth: 1, lineStyle: l.dotted ? LineStyle.SparseDotted : LineStyle.Dashed, axisLabelVisible: true, title: l.title || '' }))
+        if (s.markers?.length) createSeriesMarkers(ser, s.markers.map(m => ({ time: m.time, position: m.position || 'aboveBar', color: m.color || C.amber, shape: m.shape || 'arrowDown', text: m.text, ...(m.size != null ? { size: m.size } : {}), ...(m.price != null ? { price: m.price } : {}) })).sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0)) as any)
       })
     })
     const ps = chart.panes()
