@@ -20,15 +20,17 @@ export type PaneDef = { stretch?: number; series: SeriesDef[] }
 
 const fmt = (d = 2, pct = false, loc = numLocale()) => ({ type: 'custom', minMove: 1 / 10 ** d, formatter: (v: number) => v.toLocaleString(loc, { minimumFractionDigits: d, maximumFractionDigits: d }) + (pct ? '%' : '') }) as any
 
-export default function FnChartImpl({ panes, height = 420, log = false, intraday = false, alwaysLegend, rightMargin, rightSlack, overlay }: { panes: PaneDef[]; height?: number; log?: boolean; intraday?: boolean; alwaysLegend?: boolean
+export default function FnChartImpl({ panes, height = 420, log = false, intraday = false, alwaysLegend, rightMargin, rightSlack, overlay, viewKey }: { panes: PaneDef[]; height?: number; log?: boolean; intraday?: boolean; alwaysLegend?: boolean
   /** margem direita padrão como fração das barras visíveis (ex.: 0,18); sem valor = 3 barras */ rightMargin?: number
   /** barras extras à direita que o arrasto pode abrir */ rightSlack?: number
-  /** sobreposição desenhada sobre o gráfico (projeções na margem direita) */ overlay?: ChartOverlay }) {
+  /** sobreposição desenhada sobre o gráfico (projeções na margem direita) */ overlay?: ChartOverlay; viewKey?: string }) {
   const ref = useRef<HTMLDivElement | null>(null)
   const fitH = useFitH(height, 120)
   const { active } = useFit()
   // mobile/tablet (<1024px): altura fixa — ~300px no painel de preço + ~110px por painel inferior (volume/indicador)
   const h = active ? fitH : Math.min(height, 300 + 110 * Math.max(0, panes.length - 1))
+  // remontagem com a mesma viewKey (ex.: EWAVE recalcula a contagem ao dar zoom): mantém a janela visível em vez de voltar ao padrão
+  const keep = useRef<{ key?: string; range: { from: number; to: number } | null; user: boolean; fitSig: string }>({ key: undefined, range: null, user: false, fitSig: '' })
   useEffect(() => {
     const el = ref.current
     if (!el) return
@@ -75,9 +77,36 @@ export default function FnChartImpl({ panes, height = 420, log = false, intraday
     // margem direita proporcional (EWAVE): fitContent inclui o rightOffset, então a visão padrão já deixa o espaço
     if (rightMargin && maxPts > 1) chart.timeScale().applyOptions({ rightOffset: Math.max(3, Math.round(maxPts * rightMargin / (1 - rightMargin))) })
     chart.timeScale().fitContent()
+    const k = keep.current
+    const fitSig = `${maxPts}|${rightMargin ?? ''}`
+    let restore = false
+    if (viewKey != null && k.key === viewKey && k.user && k.range && k.fitSig === fitSig) restore = true
+    if (viewKey == null || k.key !== viewKey || k.fitSig !== fitSig) { k.user = false; k.range = null }
+    k.key = viewKey; k.fitSig = fitSig
+    const ts0 = chart.timeScale()
+    const saveRange = () => { try { const r = ts0.getVisibleLogicalRange(); if (r) k.range = { from: r.from, to: r.to } } catch { /* removido */ } }
+    const markUser = () => { k.user = true }
+    const markReset = () => { k.user = false }
+    el.addEventListener('pointerdown', markUser)
+    el.addEventListener('wheel', markUser, { passive: true })
+    el.addEventListener('dblclick', markReset)
+    ts0.subscribeVisibleLogicalRangeChange(saveRange)
+    let restoreRaf = 0
+    if (restore && k.range) {
+      const r = k.range
+      const apply = () => { try { ts0.setVisibleLogicalRange(r) } catch { /* removido */ } }
+      apply()
+      // fitContent só vale no próximo quadro: reaplica depois dele e depois da remedição do attachChartInteractions
+      restoreRaf = requestAnimationFrame(() => { apply(); restoreRaf = requestAnimationFrame(() => { apply(); restoreRaf = requestAnimationFrame(apply) }) })
+    }
     const offInteract = attachChartInteractions(chart, el, { rightSlack, onReady: overlay ? (c, main) => overlay(c, main, el) : undefined }) // duplo clique/toque redefine; limites de zoom
-    return () => { offInteract(); chart.remove() }
-  }, [panes, log, active, rightMargin, rightSlack, overlay])
+    return () => {
+      cancelAnimationFrame(restoreRaf)
+      el.removeEventListener('pointerdown', markUser); el.removeEventListener('wheel', markUser); el.removeEventListener('dblclick', markReset)
+      try { ts0.unsubscribeVisibleLogicalRangeChange(saveRange) } catch { /* removido */ }
+      offInteract(); chart.remove()
+    }
+  }, [panes, log, active, rightMargin, rightSlack, overlay, viewKey])
   const [legOpen, setLegOpen] = useState(false)
   if (active && !alwaysLegend) return <div ref={ref} style={{ height: h, position: 'relative' }} />
   const leg = panes.flatMap(p => p.series).filter(s => s.title).map(s => ({ t: s.title as string, c: s.color || (s.kind === 'hist' ? C.blue : s.kind === 'baseline' ? C.up : C.white) }))
