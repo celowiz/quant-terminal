@@ -8,6 +8,8 @@ import { tc } from '../../lib/themeRuntime'
  *  - painel de volume embaixo; legenda no canto superior esquerdo (Last Price / High on / Average / Low on)
  */
 import { numLocale } from '../../lib/settings'
+import { attachChartInteractions } from '../../lib/chartInteract'
+import { isSecondClick } from '../../lib/chartReset.mjs'
 import { useEffect, useRef } from 'react'
 import type { RulerStats } from '../../lib/ruler.mjs'
 import type { HABar, BollPt, VolumeProfile } from '../../lib/studies.mjs'
@@ -241,6 +243,8 @@ export default function PriceChart({ rows, history, mode, showVolume, smas, onHo
     chart.timeScale().fitContent()
     boldRightAxis(el)
     chart.applyOptions({})
+    // duplo clique/toque redefine a visão; limites de zoom e roda (compartilhado por todos os gráficos)
+    const offInteract = attachChartInteractions(chart, el)
 
     const byTime = new Map(rows.map(r => [r.time, r]))
     const onMove = (p: MouseEventParams<Time>) => {
@@ -251,10 +255,15 @@ export default function PriceChart({ rows, history, mode, showVolume, smas, onHo
     // a biblioteca descarta o 2º clique se vier em < 500 ms (vira tentativa de duplo clique): lemos o ponteiro direto,
     // pressionar+soltar sem arrastar (< 5 px) dentro do painel = um ponto
     let down: { x: number; y: number } | null = null
+    let lastPick: { x: number; y: number; t: number } | null = null
     const onDown = (e: PointerEvent) => { down = { x: e.clientX, y: e.clientY } }
     const onUp = (e: PointerEvent) => {
       const d = down; down = null
       if (!pickRef.current || !d || Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) >= 5) return
+      // 2º clique de um duplo clique (redefinir o gráfico) não conta como outro ponto da régua
+      const cur = { x: e.clientX, y: e.clientY, t: e.timeStamp }
+      const dbl = isSecondClick(lastPick, cur); lastPick = dbl ? null : cur
+      if (dbl) return
       const r = el.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top
       const ts = chart.timeScale()
       if (x < 0 || x > ts.width() || y < 0 || y > r.height - ts.height()) return
@@ -278,7 +287,7 @@ export default function PriceChart({ rows, history, mode, showVolume, smas, onHo
       cancelAnimationFrame(raf); el.removeEventListener('wheel', onWheel); el.removeEventListener('pointerup', onWheel)
       chart.unsubscribeCrosshairMove(onMove); el.removeEventListener('pointerdown', onDown); el.removeEventListener('pointerup', onUp)
       chart.timeScale().unsubscribeVisibleLogicalRangeChange(onRange); chart.timeScale().unsubscribeSizeChange(onRange)
-      chart.remove(); chartRef.current = null; seriesRef.current = null
+      offInteract(); chart.remove(); chartRef.current = null; seriesRef.current = null
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, history, mode, showVolume, smas.join(','), highLow, log, markers, hlTitles?.join('|'), dec, ha, boll, vp, vpTitles?.join('|')])

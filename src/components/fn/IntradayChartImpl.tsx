@@ -7,6 +7,7 @@ import { numLocale, lang } from '../../lib/settings'
 import { tc } from '../../lib/themeRuntime'
 import { T } from '../terminal/chartTheme'
 import { C, MONO, useFit, useFitH, big } from './kit'
+import { attachChartInteractions } from '../../lib/chartInteract'
 import { BRT_OFF, vwapBands, type IBar } from '../../lib/intraday.mjs'
 
 const L = (en: string, pt: string) => (lang() === 'pt' ? pt : en)
@@ -88,7 +89,8 @@ export default function IntradayChartImpl({ bars, kind, showVwap, prevClose, ope
       setHov(b ? { t: b[0], o: b[1], h: b[2], l: b[3], c: b[4], v: b[5], vw: vwT.get(p.time as number) ?? null } : null)
     })
     chart.timeScale().fitContent()
-    return () => chart.remove()
+    const offInteract = attachChartInteractions(chart, el) // duplo clique/toque redefine; limites de zoom
+    return () => { offInteract(); chart.remove() }
   }, [bars, kind, vw, prevClose, open, separators, showVolume, decimals, active])
   const n = (v: number | null | undefined) => (v == null ? '—' : v.toLocaleString(numLocale(), { minimumFractionDigits: decimals, maximumFractionDigits: decimals }))
   const leg = [
