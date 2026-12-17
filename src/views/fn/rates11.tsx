@@ -264,10 +264,24 @@ const S_TAYL = {
   unUs: 'US Taylor rule data (not available in the last update)', unBr: 'Brazil Taylor rule data',
   brGapNote: 'Brazil has no official output gap series in open data; the gap is off by default. Choose Okun and type a NAIRU to include one.',
 }
+/** premissas editadas por região: ?o=us.rstar:2,us.infl:core_pce,br.alpha:0.6 */
+const TAYL_KEYS = ['rstar', 'pistar', 'alpha', 'beta', 'rho', 'okun', 'nairu', 'infl', 'gap']
+const TAYL_Q: Q.Codec<Record<string, any>> = {
+  dec: raw => {
+    const out: Record<string, any> = {}
+    for (const p of raw.split(',')) {
+      const m = /^(us|br)\.(\w{1,8}):(-?\d{1,6}(?:\.\d{1,6})?|[a-z][a-z0-9_]{0,15})$/.exec(p)
+      if (!m || !TAYL_KEYS.includes(m[2])) return undefined
+      out[m[1]] = { ...(out[m[1]] || {}), [m[2]]: /^-?\d/.test(m[3]) ? +m[3] : m[3] }
+    }
+    return out
+  },
+  enc: v => Object.entries(v || {}).flatMap(([rg, o]) => Object.entries(o || {}).filter(([k, x]) => TAYL_KEYS.includes(k) && x != null && x !== '' && (typeof x === 'string' || Number.isFinite(x))).map(([k, x]) => `${rg}.${k}:${x}`)).join(','),
+}
 export function TAYLView() {
   const { data: d, err } = useJSON<any>('tayl.json')
-  const [rg, setRg] = useState<'us' | 'br'>('us'), [tab, setTab] = useState(0)
-  const [P, setP] = useState<Record<string, any>>({})
+  const [rg, setRg] = useUrlState<'us' | 'br'>('r', 'us', Q.oneOf(['us', 'br'])), [tab, setTab] = useUrlState('t', 0, Q.int(0, 3))
+  const [P, setP] = useUrlState<Record<string, any>>('o', {}, TAYL_Q)
   const S = S_TAYL
   // Sem dados dos EUA (FRED fora do ar no CI), abre no Brasil em vez de uma tela vazia.
   useEffect(() => { if (d && !d.us?.rows?.length && d.br?.rows?.length) setRg('br') }, [d])
