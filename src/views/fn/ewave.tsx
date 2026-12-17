@@ -7,14 +7,26 @@ import { getPrices, type Price } from '../../lib/static'
 import { lang } from '../../lib/settings'
 import { FnScreen, Panel, Btns, Field, Loading, C, nf, dBR, short, isoMinus, useFitH, useDesktop } from '../../components/fn/kit'
 import FnChart, { type PaneDef, type SeriesDef } from '../../components/fn/FnChart'
-import { analyze, channel, projPath, rsiDivergence, waveSizes, MIN_SCORE, type Analysis, type Count, type LPivot, type Proj, type Sub } from '../../lib/ewave.mjs'
+import { analyze, channel, projPath, rsiDivergence, waveSizes, visibleBars, viewDiffers, MIN_SCORE, type Analysis, type Count, type LPivot, type Proj, type Sub } from '../../lib/ewave.mjs'
 import { rsi } from '../../lib/quant'
+import type { IChartApi } from 'lightweight-charts'
+import { regionAt } from '../../lib/chartReset.mjs'
 import { marginOverlay, type ChartOverlay, type MarginLine, type MarginPath } from '../../components/fn/chartOverlay'
 
 const L = (en: string, pt: string) => (lang() === 'pt' ? pt : en)
 type Sens = 'fine' | 'normal' | 'coarse'
-const PERIODS = [{ v: '1A', l: '1Y' }, { v: '2A', l: '2Y' }, { v: '5A', l: '5Y' }, { v: 'MAX', l: 'Max' }]
-const since = (last: string, p: string) => p === '1A' ? isoMinus(last, 0, 0, 1) : p === '2A' ? isoMinus(last, 0, 0, 2) : p === '5A' ? isoMinus(last, 0, 0, 5) : '0000'
+type TF = 'd' | 'w' | 'm'
+const AUTO_KEY = 'qt.ewave.auto'
+/** atalhos: tempo gráfico + período; cada um recalcula a contagem nessa janela */
+const PRESETS: { tf: TF; p: string; en: string; pt: string; tip: [string, string] }[] = [
+  { tf: 'd', p: '2A', en: '2Y D', pt: '2A D', tip: ['2 years, daily bars', '2 anos, barras diárias'] },
+  { tf: 'd', p: '5A', en: '5Y D', pt: '5A D', tip: ['5 years, daily bars', '5 anos, barras diárias'] },
+  { tf: 'w', p: '2A', en: '2Y W', pt: '2A S', tip: ['2 years, weekly bars', '2 anos, barras semanais'] },
+  { tf: 'w', p: '5A', en: '5Y W', pt: '5A S', tip: ['5 years, weekly bars', '5 anos, barras semanais'] },
+  { tf: 'm', p: '10A', en: '10Y M', pt: '10A M', tip: ['10 years, monthly bars', '10 anos, barras mensais'] },
+]
+const PERIODS = [{ v: '1A', l: '1Y' }, { v: '2A', l: '2Y' }, { v: '5A', l: '5Y' }, { v: '10A', l: '10Y' }, { v: 'MAX', l: 'Max' }]
+const since = (last: string, p: string) => p === '1A' ? isoMinus(last, 0, 0, 1) : p === '2A' ? isoMinus(last, 0, 0, 2) : p === '5A' ? isoMinus(last, 0, 0, 5) : p === '10A' ? isoMinus(last, 0, 0, 10) : '0000'
 
 // notação por grau: maior ① Ⓐ · intermediário (1) (A) · menor i a
 const CIRC: Record<string, string> = { '1': '①', '2': '②', '3': '③', '4': '④', '5': '⑤', A: 'Ⓐ', B: 'Ⓑ', C: 'Ⓒ' }
@@ -27,7 +39,7 @@ const DIV_COLOR = tc('#FFE14D')
 /** datas futuras (dias úteis no diário, +7 dias no semanal) para canais e projeções */
 const PROJ_COLOR: Record<Proj['kind'], string> = { target: tc('#3DDC84'), retr: tc('#4FC3F7'), invalid: tc('#FF4D4D'), zone: tc('#9a9a9a'), cap: tc('#C77DFF') }
 
-function useBars(ticker: string, tf: 'd' | 'w') {
+function useBars(ticker: string, tf: TF) {
   const [rows, setRows] = useState<Price[] | null>(null)
   const [err, setErr] = useState<string | null>(null)
   useEffect(() => {
@@ -96,64 +108,122 @@ function shiftAnalysis(a: Analysis, off: number): Analysis {
 }
 
 export function EWAVEView({ ticker }: { ticker: string }) {
-  // período por tipo de barra: diário começa em 2A; semanal em 5A (2A semanal tem poucas barras e quase nunca dá contagem)
-  const [periods, setPeriods] = useState<{ d: string; w: string }>({ d: '2A', w: '5A' })
-  const [tf, setTf] = useState<'d' | 'w'>('d')
+  // período por tipo de barra: diário começa em 2A; semanal em 5A (2A semanal tem poucas barras e quase nunca dá contagem);
+  // mensal em 10A
+  const [periods, setPeriods] = useState<Record<TF, string>>({ d: '2A', w: '5A', m: '10A' })
+  const [tf, setTf] = useState<TF>('d')
   const period = periods[tf]
-  const setPeriod = (v: string) => setPeriods(p => ({ ...p, [tf]: v }))
-  const [locked, setLocked] = useState(false)
-  const lockedRef = useRef(locked); lockedRef.current = locked
-  // janela visível escolhida pelo zoom/arrasto (índices nas barras do período); null = período inteiro
+  const setPeriod = (v: string) => { setPeriods(p => ({ ...p, [tf]: v })); setWin(null) }
+  const pickTf = (v: TF) => { setTf(v); setWin(null) }
+  // janela de análise FIXA (índices nas barras do período carregado); null = período inteiro.
+  // Zoom/arrasto só mudam a visão; a contagem só muda com "Recalcular nesta janela", preset/período/barras/grau ou modo Auto.
   const [win, setWin] = useState<{ lo: number; hi: number } | null>(null)
   const winRef = useRef(win); winRef.current = win
+  // modo Auto (antigo comportamento): recalcula na faixa visível ~350 ms depois que o zoom/arrasto para. Padrão desligado.
+  const [auto, setAuto] = useState(false)
+  const autoRef = useRef(auto); autoRef.current = auto
+  useEffect(() => { try { if (localStorage.getItem(AUTO_KEY) === '1') setAuto(true) } catch { /* sem armazenamento */ } }, [])
+  const toggleAuto = () => setAuto(v => { const n = !v; try { localStorage.setItem(AUTO_KEY, n ? '1' : '0') } catch { /* sem armazenamento */ } return n })
   const [sens, setSens] = useState<Sens>('normal')
-  useEffect(() => { setWin(null) }, [period, tf, sens, ticker])
+  useEffect(() => { setWin(null); setDiffers(false); setMoved(false) }, [period, tf, sens, ticker])
   const [showSubs, setShowSubs] = useState(true)
   const [showAlt, setShowAlt] = useState(false)
   const { rows: all, err } = useBars(ticker, tf)
   const sideH = useFitH(600, 200)
   const desk = useDesktop()
   const cache = useRef(new Map<string, Analysis | null>())
-  // zoom/arrasto: depois de ~350 ms parado, recalcula a contagem só com as barras visíveis
+  // visão atual (faixa lógica) e comparação com a janela analisada
   const rowsLenRef = useRef(0)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const lastRange = useRef<{ from: number; to: number } | null>(null)
+  const [differs, setDiffers] = useState(false)   // visão difere materialmente da janela analisada → oferece "Recalcular"
+  const [moved, setMoved] = useState(false)       // visão saiu da janela analisada (mesmo pouco) → oferece "Voltar"
+  const chartRef = useRef<IChartApi | null>(null)
+  const defaultRange = useRef<{ from: number; to: number } | null>(null)  // faixa lógica da visão padrão (período inteiro + margem)
+  const analyzedRef = useRef<{ lo: number; hi: number }>({ lo: 0, hi: 0 })
+  const checkView = useCallback(() => {
+    const r = lastRange.current, n = rowsLenRef.current
+    if (!r || !n) return
+    const vis = visibleBars(r, n), aw = analyzedRef.current
+    const d = viewDiffers(vis, aw)
+    const m = !!vis && (vis.lo > aw.lo + 1 || vis.hi < aw.hi - 1 || vis.lo < aw.lo - 1 || vis.hi > aw.hi + 1)
+    setDiffers(p => (p === d ? p : d))
+    setMoved(p => (p === (m || d) ? p : m || d))
+  }, [])
+  // modo Auto: aplica a faixa visível como nova janela (comportamento antigo)
   const applyRange = useCallback(() => {
     const r = lastRange.current
-    if (lockedRef.current || !r) return
+    if (!autoRef.current || !r) return
     const n = rowsLenRef.current
-      if (!n) return
-      const lo = Math.max(0, Math.ceil(r.from - 0.5)), hi = Math.min(n - 1, Math.floor(r.to + 0.5))
-      const full = lo <= 1 && hi >= n - 2
-      const cur = winRef.current
-      if (full) { if (cur) setWin(null); return }
-      if (hi - lo + 1 < 30) return
-      if (cur && Math.abs(cur.lo - lo) <= 1 && Math.abs(cur.hi - hi) <= 1) return
-      setWin({ lo, hi })
+    if (!n) return
+    const v = visibleBars(r, n)
+    if (!v) return
+    const { lo, hi } = v
+    const full = lo <= 1 && hi >= n - 2
+    const cur = winRef.current
+    if (full) { if (cur) setWin(null); return }
+    if (hi - lo + 1 < 30) return
+    if (cur && Math.abs(cur.lo - lo) <= 1 && Math.abs(cur.hi - hi) <= 1) return
+    setWin({ lo, hi })
   }, [])
   const onRange = useCallback((r: { from: number; to: number } | null) => {
     if (r) lastRange.current = { from: r.from, to: r.to }
+    checkView()
+    if (!autoRef.current) return
     if (timer.current) clearTimeout(timer.current)
     timer.current = setTimeout(applyRange, 350)
-  }, [applyRange])
-  // destravar: aplica a faixa visível atual
-  useEffect(() => { if (!locked) applyRange() }, [locked, applyRange])
+  }, [applyRange, checkView])
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
+  // leva a visão de volta à janela analisada (sem recalcular)
+  const pendingView = useRef<'analyzed' | null>(null)
+  const showAnalyzed = useCallback(() => {
+    const chart = chartRef.current, n = rowsLenRef.current
+    if (!chart || !n) return
+    const ts = chart.timeScale(), aw = analyzedRef.current, def = defaultRange.current
+    try {
+      if (aw.lo <= 0 && aw.hi >= n - 1) { ts.fitContent(); return }
+      const to = aw.hi >= n - 2 && def ? def.to : aw.hi + 0.5
+      // o limite de afastamento (minBarSpacing) vem da visão padrão; se a janela analisada for maior que a visão atual,
+      // solta o limite antes, senão a faixa pedida seria cortada
+      const span = to - (aw.lo - 0.5), w = ts.width()
+      if (span > 0 && w > 0 && w / span < ts.options().minBarSpacing) ts.applyOptions({ minBarSpacing: (w / span) * 0.999 })
+      ts.setVisibleLogicalRange({ from: aw.lo - 0.5, to })
+    } catch { /* gráfico removido */ }
+  }, [])
+  // "Recalcular nesta janela": a faixa visível vira a janela analisada
+  const recalcHere = () => {
+    const n = rowsLenRef.current, v = lastRange.current ? visibleBars(lastRange.current, n) : null
+    if (!v || !n) return
+    if (v.hi - v.lo + 1 < 30) { setTooShort(true); return }
+    setTooShort(false)
+    const full = v.lo <= 1 && v.hi >= n - 2
+    setWin(full ? null : { lo: v.lo, hi: v.hi })
+    setDiffers(false)
+  }
+  const [tooShort, setTooShort] = useState(false)
+  // volta à análise do período inteiro (padrão) e à visão dele
+  // muda a viewKey: o gráfico remonta na visão padrão do período (sem restaurar o zoom anterior)
+  const [viewNonce, setViewNonce] = useState(0)
+  const backToPeriod = () => { pendingView.current = null; setWin(null); setDiffers(false); setViewNonce(n => n + 1) }
+  const applyPreset = (p: typeof PRESETS[number]) => { setTf(p.tf); setPeriods(s => ({ ...s, [p.tf]: p.p })); setWin(null); setDiffers(false); setMoved(false) }
   const noCountMsg = L(
-    'No Elliott count passes the rules here. Try a longer period (5Y or Max), a finer degree, or zoom into a smaller range.',
-    'Nenhuma contagem de Elliott passa nas regras aqui. Tente um período maior (5A ou Máx), um grau mais fino ou dê zoom numa faixa menor.')
+    'No Elliott count passes the rules here. Try a longer period (5Y or Max), a finer degree, or zoom into a smaller range and use "Recalculate for this window".',
+    'Nenhuma contagem de Elliott passa nas regras aqui. Tente um período maior (5A ou Máx), um grau mais fino ou dê zoom numa faixa menor e use "Recalcular nesta janela".')
   const calc = useMemo(() => {
     if (!all?.length) return null
     const from = since(all[all.length - 1].time, period)
     const off = all.findIndex(r => r.time >= from)
     let rows = all.slice(Math.max(0, off))
     const rsiAll = rsi(all.map(r => r.close), 14)
-    const rs = rsiAll.slice(all.length - rows.length)
-    // barras analisadas: a janela visível (zoom/arrasto) ou o período inteiro
+    let rs = rsiAll.slice(all.length - rows.length)
+    // histórico mais curto que o período pedido: usa tudo o que existe (e avisa)
+    let shortHist = period !== 'MAX' && rows.length === all.length && all[0].time > from
+    let usedMax = false
+    // barras analisadas: a janela fixa escolhida ou o período inteiro
     const lo = win ? Math.max(0, Math.min(win.lo, rows.length - 1)) : 0
     const hi = win ? Math.max(lo, Math.min(win.hi, rows.length - 1)) : rows.length - 1
     const sub = win ? rows.slice(lo, hi + 1) : rows
-    const ck = `${ticker}|${tf}|${sens}|${period}|${rows.length}|${rows[rows.length - 1]?.time}|${lo}|${hi}`
+    const ck = [ticker, tf, sens, period, rows.length, rows[rows.length - 1]?.time, lo, hi].join('|')
     let a: Analysis | null
     if (cache.current.has(ck)) a = cache.current.get(ck)!
     else {
@@ -162,10 +232,13 @@ export function EWAVEView({ ticker }: { ticker: string }) {
       cache.current.set(ck, a)
       if (cache.current.size > 80) cache.current.delete(cache.current.keys().next().value as string)
     }
-    // semanal sem contagem no período escolhido (5A): tenta o histórico completo
-    if (!win && tf === 'w' && period === '5A' && !a?.best && rows.length < all.length) {
-      const full = analyze(all, sens)
-      if (full?.best) { rows = all; a = full }
+    // semanal 5A / mensal 10A sem contagem no período escolhido: tenta o histórico completo
+    if (!win && ((tf === 'w' && period === '5A') || (tf === 'm' && period === '10A')) && !a?.best && rows.length < all.length) {
+      const fk = [ticker, tf, sens, 'MAX', all.length, all[all.length - 1]?.time, 0, all.length - 1].join('|')
+      let full: Analysis | null
+      if (cache.current.has(fk)) full = cache.current.get(fk)!
+      else { full = analyze(all, sens); cache.current.set(fk, full) }
+      if (full?.best) { rows = all; rs = rsiAll; a = full; usedMax = true; shortHist = false }
     }
     const b = a?.best ?? null
     const pp = projPath(b)
@@ -179,7 +252,7 @@ export function EWAVEView({ ticker }: { ticker: string }) {
     })
     const line = (pts: { i: number; p: number }[], color: string, width: number, o: Partial<SeriesDef> = {}): SeriesDef =>
       ({ kind: 'line', data: pts.map(p => ({ time: T(p.i), value: p.p })), color, width, lastValue: false, title: '', ...o })
-    const degTitle = (deg: 0 | 1 | 2, pts: LPivot[]) => { const l = pts[pts.length - 1]; return `${L(...DEG_NAME[deg])} ${waveText(l.label, deg) || ''} ${nf(l.p)}` }
+    const degTitle = (deg: 0 | 1 | 2, pts: LPivot[]) => { const l = pts[pts.length - 1]; return [L(...DEG_NAME[deg]), waveText(l.label, deg) || '', nf(l.p)].join(' ') }
     const series: SeriesDef[] = [{ kind: 'candle', data: rows.map(r => ({ time: r.time, open: r.open, high: r.high, low: r.low, close: r.close })), title: short(ticker), lastValue: true }]
     const extra: SeriesDef[] = []
     let div: ReturnType<typeof rsiDivergence> = null
@@ -213,62 +286,137 @@ export function EWAVEView({ ticker }: { ticker: string }) {
       markers: [{ time: T(div.i5), text: L('div.', 'div.'), color: DIV_COLOR, position: 'aboveBar', shape: 'arrowDown', size: 0.6 }] }))
     const panes: PaneDef[] = [{ stretch: 0.74, series: [...series, ...extra] }, { stretch: 0.26, series: rsiS }]
     // margem direita: níveis projetados (linhas + texto dentro do gráfico) e caminho até a próxima onda
-    const lv: MarginLine[] = a ? a.proj.slice(0, 6).map(p => ({ price: p.price, color: PROJ_COLOR[p.kind], text: `${projText(p)} ${nf(p.price)}`, strong: p.kind === 'target' })) : []
+    const lv: MarginLine[] = a ? a.proj.slice(0, 6).map(p => ({ price: p.price, color: PROJ_COLOR[p.kind], text: projText(p) + ' ' + nf(p.price), strong: p.kind === 'target' })) : []
     const last = rows.length - 1
     // caminho pontilhado: do último candle (fechamento) até o alvo da próxima onda, dentro da margem direita
     const mp: MarginPath | null = pp ? { from: { i: last, p: rows[last].close }, to: { i: Math.max(pp.to.i, last + 3), p: pp.to.p }, color: DEG_COLOR[0], label: waveText(pp.wave, 0) } : null
     const margin = marginOverlay(last, lv, mp)
-    // sobreposição da margem + aviso quando não há contagem + aviso da faixa visível analisada
+    const nRows = rows.length
+    // sobreposição: margem direita, aviso quando não há contagem, sombreado fora da janela analisada e controles da janela
     const overlay: ChartOverlay = (chart, main, el) => {
       const off = margin(chart, main, el)
       const ts = chart.timeScale()
+      chartRef.current = chart
       ts.subscribeVisibleLogicalRangeChange(onRange)
-      const notes: HTMLDivElement[] = []
+      // faixa padrão depois do fitContent e da remedição (alguns quadros)
+      let rafs = 0
+      const grab = (k: number) => { rafs = requestAnimationFrame(() => { if (k > 0) grab(k - 1); else { try { const r = ts.getVisibleLogicalRange(); if (r && !defaultRange.current) defaultRange.current = { from: r.from, to: r.to } } catch { /* removido */ } if (pendingView.current) { pendingView.current = null; showAnalyzed() } try { const r = ts.getVisibleLogicalRange(); if (r) lastRange.current = { from: r.from, to: r.to } } catch { /* removido */ } checkView() } }) }
+      defaultRange.current = null
+      grab(4)
+      const notes: HTMLElement[] = []
       const note = (text: string, top: string, attr: string) => {
         const d = document.createElement('div')
         d.setAttribute(attr, '')
         d.textContent = text
-        d.style.cssText = `position:absolute;left:8px;top:${top};z-index:4;pointer-events:none;max-width:70%;font-size:11px;line-height:15px;padding:3px 6px;border:1px solid rgba(255,160,40,0.6);background:rgba(0,0,0,0.72);color:#FFA028`
+        d.style.cssText = 'position:absolute;left:8px;top:' + top + ';z-index:4;pointer-events:none;max-width:70%;font-size:11px;line-height:15px;padding:3px 6px;border:1px solid rgba(255,160,40,0.6);background:rgba(0,0,0,0.72);color:#FFA028'
         el.appendChild(d); notes.push(d)
       }
       if (!b) note(noCountMsg, '8px', 'data-ew-nocount')
-      if (win) note(`${L('Count on visible range', 'Contagem na faixa visível')}: ${dBR(rows[lo].time)} → ${dBR(rows[hi].time)}${locked ? L(' · locked', ' · travada') : ''}`, b ? '8px' : '52px', 'data-ew-window')
-      return () => { try { ts.unsubscribeVisibleLogicalRangeChange(onRange) } catch { /* removido */ } ; notes.forEach(n => n.remove()); off?.() }
+      // fora da janela analisada: leve sombreado, para mostrar a que trecho a contagem pertence
+      const shades: HTMLDivElement[] = []
+      if (win) {
+        for (const side of ['l', 'r'] as const) {
+          const d = document.createElement('div')
+          d.setAttribute('data-ew-shade', side)
+          d.style.cssText = 'position:absolute;top:0;z-index:2;pointer-events:none;background:rgba(0,0,0,0.38);border-' + (side === 'l' ? 'right' : 'left') + ':1px dashed rgba(255,160,40,0.35)'
+          el.appendChild(d); shades.push(d)
+        }
+        const place = () => {
+          try {
+            const w = ts.width(), h = el.clientHeight - ts.height()
+            const xl = ts.logicalToCoordinate((lo - 0.5) as never), xr = ts.logicalToCoordinate((hi + 0.5) as never)
+            const [L0, R0] = shades
+            if (xl == null) { L0.style.display = 'none' } else { L0.style.display = ''; L0.style.left = '0px'; L0.style.width = Math.max(0, Math.min(w, xl)) + 'px'; L0.style.height = h + 'px' }
+            if (xr == null) { R0.style.display = 'none' } else { R0.style.display = ''; R0.style.left = Math.max(0, xr) + 'px'; R0.style.width = Math.max(0, w - xr) + 'px'; R0.style.height = h + 'px' }
+          } catch { /* removido */ }
+        }
+        place()
+        ts.subscribeVisibleLogicalRangeChange(place)
+        ts.subscribeSizeChange(place)
+        const pr = requestAnimationFrame(() => requestAnimationFrame(place))
+        notes.push(...shades)
+        ;(shades as (HTMLDivElement & { off?: () => void })[]).push()
+        notes.push({ remove: () => { cancelAnimationFrame(pr); try { ts.unsubscribeVisibleLogicalRangeChange(place); ts.unsubscribeSizeChange(place) } catch { /* removido */ } } } as unknown as HTMLElement)
+      }
+      // duplo clique/toque no eixo do tempo: volta a visão para a janela analisada (não para o período inteiro)
+      const onDbl = (e: MouseEvent) => {
+        const bb = el.getBoundingClientRect(), x = e.clientX - bb.left, y = e.clientY - bb.top
+        if (regionAt(x, y, ts.width(), el.clientHeight - ts.height()) !== 'time') return
+        if (analyzedRef.current.lo <= 0 && analyzedRef.current.hi >= nRows - 1) return // janela = período: redefinição padrão
+        e.stopImmediatePropagation(); e.preventDefault()
+        showAnalyzed()
+      }
+      el.addEventListener('dblclick', onDbl, true)
+      return () => {
+        cancelAnimationFrame(rafs)
+        el.removeEventListener('dblclick', onDbl, true)
+        try { ts.unsubscribeVisibleLogicalRangeChange(onRange) } catch { /* removido */ }
+        notes.forEach(n => n.remove()); off?.()
+        if (chartRef.current === chart) chartRef.current = null
+      }
     }
-    return { rows, a, panes, div, pp, overlay, lo, hi }
-  }, [all, period, sens, showSubs, showAlt, ticker, tf, win, locked, onRange, noCountMsg])
+    return { rows, a, panes, div, pp, overlay, lo, hi, shortHist, usedMax }
+  }, [all, period, sens, showSubs, showAlt, ticker, tf, win, onRange, noCountMsg, checkView, showAnalyzed])
 
   const note = useMemo(() => L(
-    'Automatic, rule-based wave count on daily or weekly bars of the selected period. Educational and subjective: not a recommendation.',
-    'Contagem automática de ondas, baseada em regras, nas barras diárias ou semanais do período. Educacional e subjetiva: não é recomendação.'), [])
+    'Automatic, rule-based wave count on daily, weekly or monthly bars of the selected period. Educational and subjective: not a recommendation.',
+    'Contagem automática de ondas, baseada em regras, nas barras diárias, semanais ou mensais do período. Educacional e subjetiva: não é recomendação.'), [])
   rowsLenRef.current = calc?.rows.length ?? 0
+  if (calc) analyzedRef.current = { lo: calc.lo, hi: calc.hi }
+  useEffect(() => { checkView() }, [calc, checkView])
   if (!calc) return <FnScreen code="EWAVE" ticker={ticker} note={note}><Loading err={err} /></FnScreen>
   const { a, rows } = calc
   const b = a?.best ?? null
   const last = rows[rows.length - 1]
   // nenhuma data de pivô pode passar da última barra (defensivo)
   const dt = (i: number) => { const t = rows[Math.max(0, Math.min(rows.length - 1, i))]?.time ?? last.time; return dBR(t > last.time ? last.time : t) }
-  const tog = (on: boolean, set: (v: boolean) => void, en: string, pt: string, k: string) => (
-    <button data-ew-toggle={k} aria-pressed={on} onClick={() => set(!on)} className="px-2 py-[1px] text-[12px] border"
+  const tog = (on: boolean, set: (v: boolean) => void, en: string, pt: string, k: string, tip?: string) => (
+    <button data-ew-toggle={k} aria-pressed={on} onClick={() => set(!on)} title={tip} className="px-2 py-[1px] text-[12px] border"
       style={{ borderColor: C.line, background: on ? C.amber : 'transparent', color: on ? tc('#000') : C.amber }}>{L(en, pt)}</button>)
+  const presetOn = (p: typeof PRESETS[number]) => p.tf === tf && p.p === period && !win
+  const tfName = tf === 'd' ? L('daily', 'diário') : tf === 'w' ? L('weekly', 'semanal') : L('monthly', 'mensal')
+  const smallBtn = 'px-2 py-[1px] text-[11px] border'
   return (
     <FnScreen code="EWAVE" ticker={ticker} title={L('Elliott Wave (auto count)', 'Ondas de Elliott (contagem automática)')} ownTitle note={note}
       right={<>
-        <Field label={L('Bars', 'Barras')}><Btns opts={[{ v: 'd', l: L('Daily', 'Diário') }, { v: 'w', l: L('Weekly', 'Semanal') }]} value={tf} onChange={setTf} /></Field>
+        <Field label={L('Bars', 'Barras')}><Btns opts={[{ v: 'd', l: L('Daily', 'Diário') }, { v: 'w', l: L('Weekly', 'Semanal') }, { v: 'm', l: L('Monthly', 'Mensal') }]} value={tf} onChange={pickTf} /></Field>
         <Field label={L('Degree', 'Grau')}><Btns opts={[{ v: 'fine', l: L('Fine', 'Fino') }, { v: 'normal', l: L('Normal', 'Normal') }, { v: 'coarse', l: L('Large', 'Amplo') }]} value={sens} onChange={setSens} /></Field>
         {tog(showSubs, setShowSubs, 'Sub-waves', 'Subondas', 'subs')}
         {tog(showAlt, setShowAlt, 'Alternate', 'Alternativa', 'alt')}
-        {tog(locked, setLocked, 'Lock count', 'Travar contagem', 'lock')}
+        {tog(auto, toggleAuto, 'Auto', 'Auto', 'auto', L('Auto: recount on the visible range after zooming or dragging', 'Auto: recontar na faixa visível depois de zoom ou arrasto'))}
         <Btns opts={PERIODS} value={period} onChange={setPeriod} />
       </>} wrap>
-      <div className="flex flex-wrap gap-x-4 px-1 pb-1 text-[12px]" data-ew-head>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 pb-1 text-[12px]" data-ew-head>
         <span style={{ color: C.muted }}>{dBR(last.time)}</span>
         <span>{L('Last', 'Último')} <b style={{ color: C.amber }}>{nf(last.close)}</b></span>
         <span data-ew-state style={{ color: C.white }}>{stateText(b, a)}</span>
-        <span>{L('Score', 'Pontuação')} <b data-ew-score style={{ color: b ? C.amber : C.muted }}>{b ? `${b.score}/100 · ${conf(b.score)}` : '—'}</b></span>
+        <span>{L('Score', 'Pontuação')} <b data-ew-score style={{ color: b ? C.amber : C.muted }}>{b ? b.score + '/100 · ' + conf(b.score) : '—'}</b></span>
+        <span data-ew-window data-ew-win-lo={calc.lo} data-ew-win-hi={calc.hi} style={{ color: C.muted }}
+          title={L('Bars used for the count. Zooming and dragging only change the view.', 'Barras usadas na contagem. Zoom e arrasto só mudam a visão.')}>
+          {L('Analyzed', 'Analisado')}: {dt(calc.lo)} → {dt(calc.hi)} · {tfName}
+          {calc.usedMax ? L(' · Max (no count in the period)', ' · Máx (sem contagem no período)') : calc.shortHist ? L(' · Max available', ' · Máx disponível') : ''}
+          {auto ? L(' · auto', ' · auto') : ''}
+        </span>
+        <span className="flex items-center gap-1" data-ew-presets-wrap><span style={{ color: C.muted }}>{L('Presets', 'Atalhos')}</span>
+          <div className="flex gap-0 border" style={{ borderColor: C.line }} data-ew-presets>
+            {PRESETS.map(p => { const on = presetOn(p); return (
+              <button key={p.tf + p.p} data-ew-preset={p.tf + p.p} aria-pressed={on} onClick={() => applyPreset(p)}
+                title={L(p.tip[0], p.tip[1])} className="px-2 py-[1px] text-[12px] border-r last:border-r-0 whitespace-nowrap"
+                style={{ borderColor: C.line, background: on ? C.amber : 'transparent', color: on ? tc('#000') : C.amber }}>{L(p.en, p.pt)}</button>) })}
+          </div>
+        </span>
+        <span className="flex items-center gap-1" data-ew-actions>
+          {differs && !auto && <button data-ew-recalc onClick={recalcHere} className={smallBtn} style={{ borderColor: C.amber, color: C.amber, background: tc('rgba(255,160,40,0.10)') }}
+            title={L('Recount the waves using only the bars visible now', 'Recontar as ondas usando só as barras visíveis agora')}>{L('Recalculate for this window', 'Recalcular nesta janela')}</button>}
+          {(moved || differs) && <button data-ew-back onClick={showAnalyzed} className={smallBtn} style={{ borderColor: C.line, color: C.muted }}
+            title={L('Show the analyzed window again (or double-click the time axis)', 'Mostrar de novo a janela analisada (ou dê duplo clique no eixo do tempo)')}>{L('Back to analyzed window', 'Voltar à janela analisada')}</button>}
+          {win && <button data-ew-period onClick={backToPeriod} className={smallBtn} style={{ borderColor: C.line, color: C.muted }}
+            title={L('Analyze the whole loaded period again', 'Analisar de novo o período carregado inteiro')}>{L('Whole period', 'Período inteiro')}</button>}
+          {tooShort && differs && <span data-ew-tooshort style={{ color: C.amber }}>{L('Zoom out a little: at least 30 bars are needed.', 'Afaste um pouco: são necessárias pelo menos 30 barras.')}</span>}
+        </span>
       </div>
       <div className="grid gap-2 fn-grid" style={{ gridTemplateColumns: '1fr 300px' }}>
-        <FnChart panes={calc.panes} height={600} alwaysLegend rightMargin={desk ? 0.18 : 0.3} rightSlack={Math.round(calc.rows.length * 0.6)} overlay={calc.overlay} viewKey={`${ticker}|${tf}|${period}`} />
+        <FnChart panes={calc.panes} height={600} alwaysLegend rightMargin={desk ? 0.18 : 0.3} rightSlack={Math.round(calc.rows.length * 0.6)} overlay={calc.overlay} viewKey={[ticker, tf, period, viewNonce].join('|')} />
         <div className="overflow-y-auto space-y-2 text-[12px]" style={{ maxHeight: sideH }} data-ew-side>
           {b && <W35 b={b} div={calc.div} pp={calc.pp} />}
           <Panel title={L('Current count', 'Contagem atual')}>
