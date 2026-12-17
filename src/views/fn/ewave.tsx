@@ -209,7 +209,7 @@ export function EWAVEView({ ticker }: { ticker: string }) {
     const ts = chart.timeScale(), def = defaultRange.current
     try {
       if (aw.lo <= 0 && aw.hi >= n - 1) { ts.fitContent(); return }
-      const to = aw.hi >= n - 2 && def ? def.to : aw.hi + 0.5
+      const to = aw.hi >= n - 2 && def ? def.to : aw.hi + 0.45
       // o limite de afastamento (minBarSpacing) vem da visão padrão; se a janela analisada for maior que a visão atual,
       // solta o limite antes, senão a faixa pedida seria cortada
       const span = to - (aw.lo - 0.5), w = ts.width()
