@@ -583,9 +583,9 @@ export function anbTable(rows: any[]) {
 export function ANBView() {
   const { data: d, err } = useJSON<any>('funds_flow.json')
   const desk = useDesktop()
-  const [view, setView] = useState<'d' | 'm'>('m')
-  const [mode, setMode] = useState<'all' | 'exfi' | 'one'>('all')
-  const [one, setOne] = useState('Ações')
+  const [view, setView] = useUrlState<'d' | 'm'>('b', 'm', Q.oneOf(['d', 'm']))
+  const [mode, setMode] = useUrlState<'all' | 'exfi' | 'one'>('m', 'all', Q.oneOf(['all', 'exfi', 'one']))
+  const [one, setOne] = useUrlState('c', 'Ações', Q.text())
   const [more, setMore] = useState(false)
   const title = aL('Fund flows by class', 'Captação por classe de fundo')
   if (!d) return <FnScreen code="ANB" title={title} ownTitle><Loading err={err} /></FnScreen>
