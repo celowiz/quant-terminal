@@ -29,6 +29,7 @@ Estado puramente visual e momentâneo (hover, tooltips, "ver mais", gavetas e mo
 | GR | /gr/[t]/ | ativo comparado, período | n | `vs` · `p` |
 | MACD | /macd/[t]/ | período, rápida/lenta/sinal | n | `p` · `m` 12,26,9 |
 | RSI | /rsi/[t]/ | período, janela, níveis | n | `p` · `n` · `ob` · `os` |
+| DIDI | /didi/[t]/ | período, barras, parâmetros Didi | n | `p` · `b` d/w/m · `d` c,m,l |
 | SEAG | /seag/[t]/ | anos, modo | n | `y` 3/5/10 · `m` lines/hla |
 | SEAH | /seah/[t]/ | aba, semestre, período corrente | n | `t` · `h` H1/H2/ALL · `inc=1` |
 | EWAVE | /ewave/[t]/ | barras, período, grau, subondas, alternativa, Auto, janela analisada, zoom | n | `b` d/w/m · `p` 1A/2A/5A/10A/MAX (padrão por barra: 2A/5A/10A) · `g` fine/normal/coarse · `sub=0` · `alt=1` · `auto=1` · `w` início..fim · `v` início..fim |
