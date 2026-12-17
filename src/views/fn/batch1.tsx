@@ -200,7 +200,7 @@ const lvlColor = (v: number | null, max: number) => {
 const chgColor = (bp: number | null) => bp == null || bp === 0 ? tc('#2a2a2a') : bp > 0 ? `rgba(255,77,77,${Math.min(1, 0.35 + Math.abs(bp) / 300)})` : `rgba(79,195,247,${Math.min(1, 0.35 + Math.abs(bp) / 300)})`
 export function CBRView() {
   const { data: d, err } = useJSON<any>('cbr.json')
-  const [mode, setMode] = useState('lvl'), [sel, setSel] = useState('BR'), [cmp, setCmp] = useState('US'), [rng, setRng] = useState('10Y'), [reg, setReg] = useState('All')
+  const [mode, setMode] = useUrlState('m', 'lvl', Q.oneOf(['lvl', '3m', '1y'])), [sel, setSel] = useUrlState('sel', 'BR', Q.text(/^[\w.^-]{1,12}$/)), [cmp, setCmp] = useUrlState('vs', 'US', Q.text(/^[\w.^-]{1,12}$/)), [rng, setRng] = useUrlState('p', '10Y', Q.oneOf(['3Y', '5Y', '10Y', 'MAX'])), [reg, setReg] = useUrlState('r', 'All', Q.text())
   if (!d) return <FnScreen code="CBR" title="Central Bank Rates"><Loading2 err={err} /></FnScreen>
   const banks = d.banks as any[]
   const nm = (b: any) => lang() === 'pt' ? b.name_pt : b.name
