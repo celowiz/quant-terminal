@@ -420,3 +420,24 @@ export function waveSizes(pts) {
   }
   return out
 }
+
+// ---------- janela de análise fixa (zoom/arrasto só mudam a visão) ----------
+/** barras visíveis (índices 0..n-1) a partir da faixa lógica do gráfico; a margem direita (índices ≥ n) não conta */
+export function visibleBars(range, n) {
+  if (!range || !(n > 0) || !Number.isFinite(range.from) || !Number.isFinite(range.to)) return null
+  const lo = Math.max(0, Math.min(n - 1, Math.round(range.from)))
+  const hi = Math.max(0, Math.min(n - 1, Math.round(range.to)))
+  return hi >= lo ? { lo, hi } : null
+}
+/** limiar: a visão "difere materialmente" da janela analisada quando menos de 70% da janela está visível, ou quando a
+ *  visão mostra barras fora da janela em mais de 10% do tamanho dela (mín. 3 barras). Pequenos ajustes não contam. */
+export const VIEW_COVER_MIN = 0.7
+export const VIEW_OUTSIDE_MAX = 0.1
+export function viewDiffers(visible, win) {
+  if (!visible || !win) return false
+  const len = win.hi - win.lo + 1
+  if (!(len > 0)) return false
+  const inside = Math.max(0, Math.min(visible.hi, win.hi) - Math.max(visible.lo, win.lo) + 1)
+  const outside = Math.max(0, win.lo - visible.lo) + Math.max(0, visible.hi - win.hi)
+  return inside / len < VIEW_COVER_MIN || outside > Math.max(3, len * VIEW_OUTSIDE_MAX)
+}

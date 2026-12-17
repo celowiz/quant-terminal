@@ -28,3 +28,8 @@ export function projPath(c: Count | null): { wave: string; ratio: number; base: 
 export function rsiDivergence(c: Count | null, rows: Bar[], rsiArr: (number | null)[]): { i3: number; i5: number; p3: number; p5: number; r3: number; r5: number; divergence: boolean; prov: boolean } | null
 export type WaveSize = { label: string; from: LPivot; to: LPivot; abs: number; pct: number | null; bars: number; ratio: number | null; ref: string | null }
 export function waveSizes(pts: LPivot[]): WaveSize[]
+
+export function visibleBars(range: { from: number; to: number } | null, n: number): { lo: number; hi: number } | null
+export const VIEW_COVER_MIN: number
+export const VIEW_OUTSIDE_MAX: number
+export function viewDiffers(visible: { lo: number; hi: number } | null, win: { lo: number; hi: number } | null): boolean

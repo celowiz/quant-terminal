@@ -159,3 +159,22 @@ test('EWAVE: código novo registrado; EWAV (antigo) continua valendo como apelid
   const c = parseCommand('SPY EWAV', ['SPY'], ['GP', 'EWAVE'])
   assert.equal(c.code, 'EWAVE'); assert.equal(c.ticker, 'SPY')
 })
+
+import { visibleBars, viewDiffers } from './ewave.mjs'
+test('janela fixa: barras visíveis ignoram a margem direita', () => {
+  assert.deepEqual(visibleBars({ from: -0.5, to: 120 }, 100), { lo: 0, hi: 99 })
+  assert.deepEqual(visibleBars({ from: 40.2, to: 80.4 }, 100), { lo: 40, hi: 80 })
+  assert.equal(visibleBars(null, 100), null)
+})
+test('janela fixa: visão difere materialmente da janela analisada', () => {
+  const full = { lo: 0, hi: 499 }
+  assert.equal(viewDiffers({ lo: 0, hi: 499 }, full), false)
+  assert.equal(viewDiffers({ lo: 20, hi: 499 }, full), false)       // pequeno ajuste
+  assert.equal(viewDiffers({ lo: 100, hi: 499 }, full), false)      // 80% visível
+  assert.equal(viewDiffers({ lo: 200, hi: 499 }, full), true)       // 60% visível
+  const sub = { lo: 300, hi: 399 }
+  assert.equal(viewDiffers({ lo: 300, hi: 399 }, sub), false)
+  assert.equal(viewDiffers({ lo: 250, hi: 420 }, sub), true)        // sai da janela dos dois lados
+  assert.equal(viewDiffers({ lo: 296, hi: 402 }, sub), false)       // sai pouco
+  assert.equal(viewDiffers({ lo: 0, hi: 499 }, sub), true)         // afastou para o período inteiro
+})
