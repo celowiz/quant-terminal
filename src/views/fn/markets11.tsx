@@ -11,6 +11,7 @@ import XYChart from '@/components/fn/XYChart'
 import { C, useJSON, FnScreen, Panel, Grid, Btns, Field, Spark, useDesktop } from '@/components/fn/kit'
 import { ecoPeriod, ecoUnit } from '@/lib/ecoPeriod.mjs'
 import { n, sn, pc, bps, auto, cl, dUS, dUSfull, dShort, weekday, addDays, dayN, todaySP, Kpis, Loading2, Unavailable } from './fn11util'
+import { useUrlState, Q } from '../../hooks/useUrlState'
 
 // ======================= ECO =======================
 const L = (en: string, pt: string) => (lang() === 'pt' ? pt : en)
@@ -74,7 +75,7 @@ function EcoCards({ rows, S, pt, today, showSurvey, when }: { rows: any[]; S: Re
 
 export function ECOView() {
   const { data: d0, err } = useJSON<any>('eco.json')
-  const [cty, setCty] = useState('All'), [imp, setImp] = useState(1), [wk, setWk] = useState(0)
+  const [cty, setCty] = useUrlState('c', 'All', Q.text()), [imp, setImp] = useUrlState('i', 1, Q.int(0, 3)), [wk, setWk] = useUrlState('wk', 0, Q.int(-4, 8))
   const [live, setLive] = useState<any[] | null | undefined>(undefined)
   const S = S_ECO(), pt = lang() === 'pt', lg = pt ? 'pt' : 'en'
   const desk = useDesktop()
