@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { isISODate, oneOf, numOf, int, num, bool, text, date, range, list, opt, decodeParam, hasParam, encodeParam, mergeSearch } from './urlState.mjs'
+import { isISODate, oneOf, numOf, int, num, bool, text, date, range, list, opt, flags, rec, decodeParam, hasParam, encodeParam, mergeSearch } from './urlState.mjs'
 
 test('isISODate', () => {
   assert.equal(isISODate('2026-02-28'), true)
@@ -66,4 +66,18 @@ test('mergeSearch mantém outros parâmetros, remove nulos e deixa vírgulas leg
   assert.equal(mergeSearch('?p=5A', { p: null }), '')
   assert.equal(mergeSearch('', { c: 'A,B' }), '?c=A,B')
   assert.equal(mergeSearch('?a=1', { b: '' }), '?a=1')
+})
+
+test('flags e rec', () => {
+  const f = flags(['R', 'F', 'D'])
+  assert.deepEqual(decodeParam('?k=R,D', 'k', f, null), { R: true, F: false, D: true })
+  assert.deepEqual(decodeParam('?k=-', 'k', f, null), { R: false, F: false, D: false })
+  assert.equal(decodeParam('?k=R,X', 'k', f, null), null)
+  assert.equal(f.enc({ R: true, F: false, D: true }), 'R,D')
+  const r = rec(['S', 'K', 'call'])
+  assert.deepEqual(decodeParam('?o=S:30.5,K:31,call:f', 'o', r, null), { S: 30.5, K: 31, call: false })
+  assert.equal(decodeParam('?o=Z:1', 'o', r, null), null)
+  assert.equal(r.enc({ S: 30.5, call: true }), 'S:30.5,call:t')
+  assert.equal(r.enc({}), '-')
+  assert.equal(encodeParam(r, {}, {}), null)
 })

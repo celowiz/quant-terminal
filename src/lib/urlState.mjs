@@ -86,6 +86,32 @@ export const opt = (c) => ({
   enc: (v) => (v == null ? '-' : c.enc(v)),
 })
 
+/** conjunto de chaves ligadas (Record<string, boolean>): 'R,F,D' → { R: true, F: true, D: true, S: false, ... } */
+export const flags = (keys) => ({
+  dec: (raw) => {
+    const on = raw === '' || raw === '-' ? [] : raw.split(',')
+    if (on.some(k => !keys.includes(k))) return undefined
+    return Object.fromEntries(keys.map(k => [k, on.includes(k)]))
+  },
+  enc: (v) => keys.filter(k => v && v[k]).join(',') || '-',
+})
+
+/** registro de números/booleanos com chaves conhecidas: 'S:30.5,K:31,call:1' (valores ausentes ficam de fora) */
+export const rec = (keys) => ({
+  dec: (raw) => {
+    if (raw === '' || raw === '-') return {}
+    const out = {}
+    for (const part of raw.split(',')) {
+      const m = /^([A-Za-z]\w{0,11}):(-?\d{1,12}(?:\.\d{1,8})?|t|f)$/.exec(part)
+      if (!m || !keys.includes(m[1])) return undefined
+      out[m[1]] = m[2] === 't' ? true : m[2] === 'f' ? false : +m[2]
+    }
+    return out
+  },
+  enc: (v) => Object.keys(v || {}).filter(k => keys.includes(k) && v[k] != null && (typeof v[k] === 'boolean' || Number.isFinite(v[k])))
+    .map(k => k + ':' + (v[k] === true ? 't' : v[k] === false ? 'f' : String(+(+v[k]).toFixed(8)))).join(',') || '-',
+})
+
 /** valor decodificado do parâmetro ou o padrão (ausente/inválido) */
 export function decodeParam(search, key, codec, def) {
   let raw = null

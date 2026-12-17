@@ -15,3 +15,5 @@ export function decodeParam<T>(search: string, key: string, codec: Codec<T>, def
 export function hasParam<T>(search: string, key: string, codec: Codec<T>): boolean
 export function encodeParam<T>(codec: Codec<T>, value: T, def: T): string | null
 export function mergeSearch(search: string, updates: Record<string, string | null | undefined>): string
+export function flags<K extends string>(keys: readonly K[]): Codec<Record<K, boolean>>
+export function rec(keys: readonly string[]): Codec<Record<string, number | boolean>>
