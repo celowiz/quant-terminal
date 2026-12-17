@@ -141,7 +141,7 @@ export function DYView({ ticker }: { ticker: string }) {
 
 export function DVDView({ ticker }: { ticker: string }) {
   const { data: d, err } = useCorp(ticker)
-  const [tab, setTab] = useState(0)
+  const [tab, setTab] = useUrlState('t', 0, Q.int(0, 1))
   return <Guard code="DVD" ticker={ticker}>{!d ? <FnScreen code="DVD" ticker={ticker}><Loading err={err} /></FnScreen> : (() => {
     const divs = (d.dividends_full as [string, number][]).slice().reverse()
     const px = new Map((d.raw_close as [string, number][]))
