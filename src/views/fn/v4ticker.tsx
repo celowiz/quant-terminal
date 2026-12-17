@@ -192,8 +192,8 @@ function GIPNoData({ ticker }: { ticker: string }) {
 export function GIPView({ ticker }: { ticker: string }) {
   const ok = covers('GIP', ticker)
   const { data: d, err } = useJSON<any>(ok ? `intraday/${tickerKey(ticker)}.json` : null)
-  const [res, setRes] = useState<'m1' | 'm5'>('m1'), [day, setDay] = useState<string>(''), [kind, setKind] = useState<'line' | 'candle'>('line')
-  const [vwOn, setVwOn] = useState(true)
+  const [res, setRes] = useUrlState<'m1' | 'm5'>('r', 'm1', Q.oneOf(['m1', 'm5'])), [day, setDay] = useUrlState<string>('d', '', Q.text(/^(all|\d{4}-\d{2}-\d{2})$/)), [kind, setKind] = useUrlState<'line' | 'candle'>('k', 'line', Q.oneOf(['line', 'candle']))
+  const [vwOn, setVwOn] = useUrlState('vw', true, Q.bool)
   // pregão de hoje direto da bolsa (fechamento por minuto, com atraso), a cada minuto com o pregão aberto
   const sym = ok ? b3Sym(ticker) : null
   const lv = useLive(sym ? () => Promise.all([b3DayLive(sym), b3QuoteLive(sym)]).then(([x, q]) => (x ? { ...x, q } : null)) : null, now => (b3Open(now) ? 60000 : null), [sym])
