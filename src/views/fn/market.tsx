@@ -487,7 +487,7 @@ export function HEATView() {
 
 // ---------------- TOP ----------------
 export function TOPView() {
-  const [per, setPer] = useState('1D')
+  const [per, setPer] = useUrlState('p', '1D', Q.text(/^[\w.^-]{1,6}$/))
   const { rows, err, ibov } = useUniverseChanges(per)
   if (!rows) return <FnScreen code="TOP"><Loading err={err} /></FnScreen>
   const v = rows.filter((r: any) => r.chg != null)
