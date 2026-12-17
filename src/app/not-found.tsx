@@ -17,6 +17,7 @@ const VIEWS: Record<string, V> = {
   CN: dynamic(() => import('./cn/[ticker]/View'), { ssr: false }) as V,
   COMP: dynamic(() => import('./comp/[ticker]/View'), { ssr: false }) as V,
   DES: dynamic(() => import('./des/[ticker]/View'), { ssr: false }) as V,
+  DIDI: dynamic(() => import('./didi/[ticker]/View'), { ssr: false }) as V,
   DVD: dynamic(() => import('./dvd/[ticker]/View'), { ssr: false }) as V,
   DY: dynamic(() => import('./dy/[ticker]/View'), { ssr: false }) as V,
   EVTS: dynamic(() => import('./evts/[ticker]/View'), { ssr: false }) as V,
