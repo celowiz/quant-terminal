@@ -289,10 +289,11 @@ export function projections(c, lastClose) {
 }
 
 /** análise completa. sens: 'fine' | 'normal' | 'coarse' */
-export function analyze(rows, sens = 'normal') {
+export function analyze(rows, sens = 'normal', kMul = null) {
   const atr = atrPct(rows)
   if (!rows || rows.length < 30 || !atr) return null
-  const d1 = (SENS[sens] || SENS.normal) * atr
+  // kMul: multiplicador explicito
+  const d1 = (kMul ?? (SENS[sens] || SENS.normal)) * atr
   let d0 = d1 * DEG_STEP
   let P = zigzag(rows, d0)
   for (let k = 0; k < 8 && P.length < 7 && d0 > d1 * 1.25; k++) { d0 *= 0.85; P = zigzag(rows, d0) }
@@ -440,4 +441,24 @@ export function viewDiffers(visible, win) {
   const inside = Math.max(0, Math.min(visible.hi, win.hi) - Math.max(visible.lo, win.lo) + 1)
   const outside = Math.max(0, win.lo - visible.lo) + Math.max(0, visible.hi - win.hi)
   return inside / len < VIEW_COVER_MIN || outside > Math.max(3, len * VIEW_OUTSIDE_MAX)
+}
+
+/**
+ * Analise com grau adaptativo: tenta o grau escolhido e, se nenhuma contagem passa nas regras com a pontuacao minima,
+ * desce para graus mais finos (limiar do zigue-zague menor), ate 1x ATR%. Regras e pontuacao minima continuam as mesmas.
+ * Devolve a analise com auto: null (grau escolhido) ou { sens, k } do grau usado.
+ */
+export const FINER_K = [2.5, 2, 1.5, 1.2, 1]
+export function analyzeAuto(rows, sens = 'normal') {
+  const order = ['coarse', 'normal', 'fine']
+  const i0 = Math.max(0, order.indexOf(sens))
+  const tries = order.slice(i0).map(s => ({ sens: s, k: null }))
+  for (const k of FINER_K) if (k < SENS.fine) tries.push({ sens: 'fine', k })
+  let first = null
+  for (const t of tries) {
+    const a = analyze(rows, t.sens, t.k)
+    if (!first) first = a
+    if (a?.best) return { ...a, auto: t.k != null ? { sens: 'finer', k: t.k } : t.sens !== sens ? { sens: t.sens, k: SENS[t.sens] } : null }
+  }
+  return first ? { ...first, auto: null } : null
 }

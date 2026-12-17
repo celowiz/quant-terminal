@@ -7,7 +7,7 @@ import { getPrices, type Price } from '../../lib/static'
 import { lang } from '../../lib/settings'
 import { FnScreen, Panel, Btns, Field, Loading, C, nf, dBR, short, isoMinus, useFitH, useDesktop } from '../../components/fn/kit'
 import FnChart, { type PaneDef, type SeriesDef } from '../../components/fn/FnChart'
-import { analyze, channel, projPath, rsiDivergence, waveSizes, visibleBars, viewDiffers, MIN_SCORE, type Analysis, type Count, type LPivot, type Proj, type Sub } from '../../lib/ewave.mjs'
+import { analyzeAuto, channel, projPath, rsiDivergence, waveSizes, visibleBars, viewDiffers, MIN_SCORE, type Analysis, type Count, type LPivot, type Proj, type Sub } from '../../lib/ewave.mjs'
 import { rsi } from '../../lib/quant'
 import type { IChartApi } from 'lightweight-charts'
 import { regionAt } from '../../lib/chartReset.mjs'
@@ -131,7 +131,8 @@ export function EWAVEView({ ticker }: { ticker: string }) {
   const { rows: all, err } = useBars(ticker, tf)
   const sideH = useFitH(600, 200)
   const desk = useDesktop()
-  const cache = useRef(new Map<string, Analysis | null>())
+  const cache = useRef(new Map<string, AutoAnalysis>())
+  type AutoAnalysis = (Analysis & { auto?: { sens: string; k: number } | null }) | null
   // visão atual (faixa lógica) e comparação com a janela analisada
   const rowsLenRef = useRef(0)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -196,6 +197,9 @@ export function EWAVEView({ ticker }: { ticker: string }) {
     if (!v || !n) return
     if (v.hi - v.lo + 1 < 30) { setTooShort(true); return }
     setTooShort(false)
+    // visão (quase) igual à janela analisada: mantém a contagem atual (vem do cache), sem mudar a janela
+    const aw = analyzedRef.current
+    if (Math.abs(v.lo - aw.lo) <= 1 && Math.abs(v.hi - aw.hi) <= 1) { setDiffers(false); return }
     const full = v.lo <= 1 && v.hi >= n - 2
     setWin(full ? null : { lo: v.lo, hi: v.hi })
     setDiffers(false)
@@ -207,8 +211,8 @@ export function EWAVEView({ ticker }: { ticker: string }) {
   const backToPeriod = () => { pendingView.current = null; setWin(null); setDiffers(false); setViewNonce(n => n + 1) }
   const applyPreset = (p: typeof PRESETS[number]) => { setTf(p.tf); setPeriods(s => ({ ...s, [p.tf]: p.p })); setWin(null); setDiffers(false); setMoved(false) }
   const noCountMsg = L(
-    'No Elliott count passes the rules here. Try a longer period (5Y or Max), a finer degree, or zoom into a smaller range and use "Recalculate for this window".',
-    'Nenhuma contagem de Elliott passa nas regras aqui. Tente um período maior (5A ou Máx), um grau mais fino ou dê zoom numa faixa menor e use "Recalcular nesta janela".')
+    'No Elliott count passes the rules in this window, even with finer degrees. Try another preset or period above, or zoom/drag to a smaller range and click "Recalculate for this window".',
+    'Nenhuma contagem de Elliott passa nas regras nesta janela, mesmo com graus mais finos. Tente outro atalho ou período acima, ou dê zoom/arraste até uma faixa menor e clique em "Recalcular nesta janela".')
   const calc = useMemo(() => {
     if (!all?.length) return null
     const from = since(all[all.length - 1].time, period)
@@ -227,7 +231,7 @@ export function EWAVEView({ ticker }: { ticker: string }) {
     let a: Analysis | null
     if (cache.current.has(ck)) a = cache.current.get(ck)!
     else {
-      a = sub.length >= 30 ? analyze(sub, sens) : null
+      a = sub.length >= 30 ? analyzeAuto(sub, sens) : null
       if (a && win) a = shiftAnalysis(a, lo)
       cache.current.set(ck, a)
       if (cache.current.size > 80) cache.current.delete(cache.current.keys().next().value as string)
@@ -235,9 +239,9 @@ export function EWAVEView({ ticker }: { ticker: string }) {
     // semanal 5A / mensal 10A sem contagem no período escolhido: tenta o histórico completo
     if (!win && ((tf === 'w' && period === '5A') || (tf === 'm' && period === '10A')) && !a?.best && rows.length < all.length) {
       const fk = [ticker, tf, sens, 'MAX', all.length, all[all.length - 1]?.time, 0, all.length - 1].join('|')
-      let full: Analysis | null
+      let full: AutoAnalysis
       if (cache.current.has(fk)) full = cache.current.get(fk)!
-      else { full = analyze(all, sens); cache.current.set(fk, full) }
+      else { full = analyzeAuto(all, sens); cache.current.set(fk, full) }
       if (full?.best) { rows = all; rs = rsiAll; a = full; usedMax = true; shortHist = false }
     }
     const b = a?.best ?? null
@@ -355,7 +359,7 @@ export function EWAVEView({ ticker }: { ticker: string }) {
         if (chartRef.current === chart) chartRef.current = null
       }
     }
-    return { rows, a, panes, div, pp, overlay, lo, hi, shortHist, usedMax }
+    return { rows, a, panes, div, pp, overlay, lo, hi, shortHist, usedMax, autoDeg: (a as AutoAnalysis)?.auto ?? null }
   }, [all, period, sens, showSubs, showAlt, ticker, tf, win, onRange, noCountMsg, checkView, showAnalyzed])
 
   const note = useMemo(() => L(
@@ -377,7 +381,7 @@ export function EWAVEView({ ticker }: { ticker: string }) {
   const tfName = tf === 'd' ? L('daily', 'diário') : tf === 'w' ? L('weekly', 'semanal') : L('monthly', 'mensal')
   const smallBtn = 'px-2 py-[1px] text-[11px] border'
   return (
-    <FnScreen code="EWAVE" ticker={ticker} title={L('Elliott Wave (auto count)', 'Ondas de Elliott (contagem automática)')} ownTitle note={note}
+    <FnScreen code="EWAVE" ticker={ticker} title={L('Elliott Wave', 'Ondas de Elliott')} ownTitle note={note}
       right={<>
         <Field label={L('Bars', 'Barras')}><Btns opts={[{ v: 'd', l: L('Daily', 'Diário') }, { v: 'w', l: L('Weekly', 'Semanal') }, { v: 'm', l: L('Monthly', 'Mensal') }]} value={tf} onChange={pickTf} /></Field>
         <Field label={L('Degree', 'Grau')}><Btns opts={[{ v: 'fine', l: L('Fine', 'Fino') }, { v: 'normal', l: L('Normal', 'Normal') }, { v: 'coarse', l: L('Large', 'Amplo') }]} value={sens} onChange={setSens} /></Field>
@@ -396,6 +400,7 @@ export function EWAVEView({ ticker }: { ticker: string }) {
           {L('Analyzed', 'Analisado')}: {dt(calc.lo)} → {dt(calc.hi)} · {tfName}
           {calc.usedMax ? L(' · Max (no count in the period)', ' · Máx (sem contagem no período)') : calc.shortHist ? L(' · Max available', ' · Máx disponível') : ''}
           {auto ? L(' · auto', ' · auto') : ''}
+          {calc.autoDeg ? ' · ' + L('degree', 'grau') + ' ' + (calc.autoDeg.sens === 'finer' ? L('finer', 'mais fino') : calc.autoDeg.sens === 'fine' ? L('Fine', 'Fino') : calc.autoDeg.sens === 'normal' ? 'Normal' : L('Large', 'Amplo')) + ' ' + L('(auto)', '(automático)') : ''}
         </span>
         <span className="flex items-center gap-1" data-ew-presets-wrap><span style={{ color: C.muted }}>{L('Presets', 'Atalhos')}</span>
           <div className="flex gap-0 border" style={{ borderColor: C.line }} data-ew-presets>
@@ -406,8 +411,8 @@ export function EWAVEView({ ticker }: { ticker: string }) {
           </div>
         </span>
         <span className="flex items-center gap-1" data-ew-actions>
-          {differs && !auto && <button data-ew-recalc onClick={recalcHere} className={smallBtn} style={{ borderColor: C.amber, color: C.amber, background: tc('rgba(255,160,40,0.10)') }}
-            title={L('Recount the waves using only the bars visible now', 'Recontar as ondas usando só as barras visíveis agora')}>{L('Recalculate for this window', 'Recalcular nesta janela')}</button>}
+          {<button data-ew-recalc onClick={recalcHere} className={smallBtn} style={{ borderColor: C.amber, color: C.amber, background: tc('rgba(255,160,40,0.10)') }}
+            title={differs ? L('Recount the waves using only the bars visible now', 'Recontar as ondas usando só as barras visíveis agora') : L('Recount on the bars visible now. Zoom or drag first to choose another window; if the view is the analyzed window, the current count is kept.', 'Recontar nas barras visíveis agora. Dê zoom ou arraste antes para escolher outra janela; se a visão é a janela analisada, a contagem atual é mantida.')}>{L('Recalculate for this window', 'Recalcular nesta janela')}</button>}
           {(moved || differs) && <button data-ew-back onClick={showAnalyzed} className={smallBtn} style={{ borderColor: C.line, color: C.muted }}
             title={L('Show the analyzed window again (or double-click the time axis)', 'Mostrar de novo a janela analisada (ou dê duplo clique no eixo do tempo)')}>{L('Back to analyzed window', 'Voltar à janela analisada')}</button>}
           {win && <button data-ew-period onClick={backToPeriod} className={smallBtn} style={{ borderColor: C.line, color: C.muted }}

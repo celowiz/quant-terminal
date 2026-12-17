@@ -23,6 +23,8 @@ export function subCount(rows: Bar[], a: Pivot, b: Pivot | null, kind: 'impulse'
 export function fitSub(rows: Bar[], a: Pivot, b: Pivot | null, kind: 'impulse' | 'abc', allowAbc: boolean, minThr: number): (Sub & { thr: number }) | null
 export function projections(c: Count, lastClose: number): Proj[]
 export function analyze(rows: Bar[], sens?: 'fine' | 'normal' | 'coarse'): Analysis | null
+export const FINER_K: number[]
+export function analyzeAuto(rows: Bar[], sens?: 'fine' | 'normal' | 'coarse'): (Analysis & { auto: { sens: string; k: number } | null }) | null
 export function channel(c: Count | null): { from: number; slope: number; base: (i: number) => number; top: (i: number) => number; kind: '2-4' | '0-2' } | null
 export function projPath(c: Count | null): { wave: string; ratio: number; base: string; from: { i: number; p: number }; to: { i: number; p: number } } | null
 export function rsiDivergence(c: Count | null, rows: Bar[], rsiArr: (number | null)[]): { i3: number; i5: number; p3: number; p5: number; r3: number; r5: number; divergence: boolean; prov: boolean } | null
