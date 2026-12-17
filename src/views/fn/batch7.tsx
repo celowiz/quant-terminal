@@ -295,8 +295,8 @@ export function FRNTView() {
 export function BTSTView() {
   const { data: u } = useJSON<any>('universe.json')
   const cdi = useJSON<any>('cdi.json')
-  const [tk, setTk] = useState('PETR4'), [rule, setRule] = useState('sma'), [fast, setFast] = useState<number | null>(50), [slow, setSlow] = useState<number | null>(200)
-  const [look, setLook] = useState<number | null>(252), [cost, setCost] = useState<number | null>(10), [rng, setRng] = useState('5Y'), [cash, setCash] = useState('cdi')
+  const [tk, setTk] = useUrlState('a', 'PETR4', Q.text(/^[\w.^-]{1,16}$/)), [rule, setRule] = useUrlState('r', 'sma', Q.oneOf(['sma', 'mom'])), [fast, setFast] = useUrlState<number | null>('f', 50, Q.opt(Q.int(1, 2000))), [slow, setSlow] = useUrlState<number | null>('s', 200, Q.opt(Q.int(1, 2000)))
+  const [look, setLook] = useUrlState<number | null>('lb', 252, Q.opt(Q.int(1, 5000))), [cost, setCost] = useUrlState<number | null>('bp', 10, Q.opt(Q.num(0, 10000))), [rng, setRng] = useUrlState('p', '5Y', Q.oneOf(['3Y', '5Y', 'MAX'])), [cash, setCash] = useUrlState('cx', 'cdi', Q.oneOf(['cdi', 'zero']))
   const { rows, err } = usePrices(tk === 'IBOV' ? '^BVSP' : `${tk}.SA`)
   const res = useMemo(() => {
     if (!rows || rows.length < 300) return null
