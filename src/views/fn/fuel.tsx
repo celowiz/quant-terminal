@@ -5,6 +5,7 @@ import { C, useJSON, FnScreen, Panel, Grid, useDesktop, Loading } from '@/compon
 import { lang } from '@/lib/settings'
 import { tc } from '@/lib/themeRuntime'
 import { downloadCSV, CsvBtn } from './v4util'
+import { useUrlState, Q } from '../../hooks/useUrlState'
 
 const L = (en: string, pt: string) => (lang() === 'pt' ? pt : en)
 const fuelNum = (v: any, d = 3) => {
@@ -56,8 +57,8 @@ const fuelName = (id: string) => { const p = FUEL_LAB[id]; return p ? L(p[0], p[
 
 export function FUELView() {
   const { data: d, err } = useJSON<any>('fuel.json')
-  const [fuel, setFuel] = useState<string>('')
-  const [geo, setGeo] = useState('BR')
+  const [fuel, setFuel] = useUrlState<string>('f', '', Q.text())
+  const [geo, setGeo] = useUrlState('geo', 'BR', Q.text())
   const [more, setMore] = useState(false)
   const desk = useDesktop()
   const title = L('Pump fuel prices', 'Preços de combustíveis nas bombas')
