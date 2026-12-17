@@ -300,7 +300,7 @@ const brl = (v: any) => v == null ? '—' : `R$ ${bigE(v, 1)}`
 const usd = (v: any) => v == null ? '—' : `US$ ${bigE(v, 1)}`
 export function INSDView() {
   const { data: d, err } = useJSON<any>('insd.json')
-  const [tab, setTab] = useState(0), [mo, setMo] = useState(''), [sel, setSel] = useState(''), [side, setSide] = useState('all'), [tk, setTk] = useState('all')
+  const [tab, setTab] = useUrlState('t', 0, Q.int(0, 1)), [mo, setMo] = useUrlState('mo', '', Q.text(/^[\d-]{4,10}$/)), [sel, setSel] = useUrlState('sel', '', Q.text()), [side, setSide] = useUrlState('sd', 'all', Q.oneOf(['all', 'buy', 'sell'])), [tk, setTk] = useUrlState('tk', 'all', Q.text(/^[\w.^-]{1,12}$/))
   const br = d?.br, us = d?.us
   const month = mo || br?.months?.[br.months.length - 1] || ''
   const brRows = useMemo(() => (br?.rows || []).filter((r: any) => r.ref === month).map((r: any) => ({ ...r, net: r.bv - r.sv })), [br, month])
