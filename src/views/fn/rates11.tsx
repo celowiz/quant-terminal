@@ -10,6 +10,7 @@ import { downloadCSV, CsvBtn } from './v4util'
 import { n, sn, bps, cl, dUS, dUSfull, mLab, Kpis, NumIn, BarLine, Loading2, Unavailable, todaySP } from './fn11util'
 import { useLive, copomLive } from '@/lib/liveFetch'
 import { brt, type LiveInfo } from '@/lib/live.mjs'
+import { useUrlState, Q } from '../../hooks/useUrlState'
 
 // ======================= WIRP =======================
 const S_WIRP = {
@@ -26,8 +27,8 @@ const S_WIRP = {
 const probTxt = (p: any[]) => (p || []).map(x => `${x.move_bp > 0 ? '+' : ''}${x.move_bp}: ${n(x.prob, 0)}%`).join('  ')
 export function WIRPView() {
   const { data: d, err } = useJSON<any>('wirp.json')
-  const [rg, setRg] = useState<'br' | 'us'>('br')
-  const [tab, setTab] = useState(0)
+  const [rg, setRg] = useUrlState<'br' | 'us'>('r', 'br', Q.oneOf(['br', 'us']))
+  const [tab, setTab] = useUrlState('t', 0, Q.int(0, 3))
   const S = S_WIRP
   if (!d) return <FnScreen code="WIRP" title={S.title}><Loading2 err={err} /></FnScreen>
   const r = d[rg]
