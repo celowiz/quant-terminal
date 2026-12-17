@@ -369,7 +369,7 @@ const RV_W = [10, 21, 42, 63, 126, 252]
 export function SVOLView() {
   const tk = useJSON<any>('tickers.json')
   const unds = useMemo(() => ((tk.data?.tickers || []) as any[]).filter(t => (t.cov || []).includes('options')).map(t => t.ticker as string).sort(), [tk.data])
-  const [sel, setSel] = useState<string | null>(null)
+  const [sel, setSel] = useUrlState<string | null>('sel', null, Q.opt(Q.text()))
   const [all, setAll] = useState<Record<string, { opt: any; px: { time: string; close: number }[] } | 'na'>>({})
   useEffect(() => {
     let alive = true
