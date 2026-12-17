@@ -35,6 +35,7 @@ run() {
 #   calendar e options só precisam de universe.json/cdi.json (markets) e rodam ao lado do corp
 (
   run prices   build_prices.py     # OHLCV 10a dos tickers do seletor + tickers.json (Yahoo) + fechamento oficial B3
+  run history  build_history.py   # histórico máximo agregado em barras semanais/mensais: prices/h/w e prices/h/m
   run markets  build_markets.py    # universe (IBOV/B3), world, fx, econ (BCB/FRED), wfi, cdi
   (
     run calendar build_calendar.py # CAL: datas de resultado do trimestre — sites de RI (todo dia) + CVM como reserva

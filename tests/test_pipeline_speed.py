@@ -73,7 +73,7 @@ def _order():
 def test_run_all_tem_todas_as_etapas_uma_vez():
     names = _order()
     assert sorted(names) == sorted(set(names))
-    assert set(names) == {'prices', 'markets', 'calendar', 'options', 'corp', 'rates', 'news', 'anb', 'fns1', 'fns3',
+    assert set(names) == {'prices', 'history', 'markets', 'calendar', 'options', 'corp', 'rates', 'news', 'anb', 'fns1', 'fns3',
                           'fns2', 'extra', 'macro', 'credit', 'sec', 'des', 'fns4', 'fuel', 'mov', 'slim', 'coverage', 'alerts'}
 
 
