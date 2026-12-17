@@ -9,6 +9,7 @@ import FnChart from '../../components/fn/FnChart'
 import { href, tickerKey } from '../../lib/static'
 import { covers, FUNCTION_UNIVERSE } from '../../lib/activeTicker.mjs'
 import { accountName, relLevels, yearAgoIndex, yoyChange, newestFirst, chartPoints, tabName } from '../../lib/fa.mjs'
+import { useUrlState, Q } from '../../hooks/useUrlState'
 
 const L = (en: string, pt: string) => (lang() === 'pt' ? pt : en)
 const loc = () => (lang() === 'pt' ? 'pt-BR' : numLocale())
@@ -49,7 +50,7 @@ export function FAView({ ticker }: { ticker: string }) {
 
 function FABody({ ticker }: { ticker: string }) {
   const { data: f, err } = useJSON<any>(`fa/${tickerKey(ticker)}.json`)
-  const [tab, setTab] = useState(0), [q, setQ] = useState(false), [sel, setSel] = useState<string | null>(null), [depth, setDepth] = useState(2)
+  const [tab, setTab] = useUrlState('t', 0, Q.int(0, 9)), [q, setQ] = useUrlState('qt', false, Q.bool), [sel, setSel] = useUrlState<string | null>('sel', null, Q.opt(Q.text())), [depth, setDepth] = useUrlState('dt', 2, Q.int(1, 9))
   const wide = useMedia('(min-width: 768px)')
   const scRef = useRef<HTMLDivElement | null>(null)
   const [moreRight, setMoreRight] = useState(false)
