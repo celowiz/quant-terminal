@@ -238,7 +238,7 @@ const S_FXFC = { title: 'FX Forecasts – USD/BRL (market survey)', tabs: ['Mont
   hist: 'Median history', k: { spot: 'Spot USD/BRL', survey: 'Survey date', ye: 'Year-end median', fwd: 'Year-end CIP fwd', n: 'Respondents' } }
 export function FXFCView() {
   const { data: d, err } = useJSON<any>('fxfc.json')
-  const [tab, setTab] = useState(0), [sel, setSel] = useState<string | null>(null)
+  const [tab, setTab] = useUrlState('t', 0, Q.int(0, 3)), [sel, setSel] = useUrlState<string | null>('sel', null, Q.opt(Q.text()))
   const S = S_FXFC
   if (!d) return <FnScreen code="FXFC" title={S.title}><Loading2 err={err} /></FnScreen>
   if (!d.monthly?.length && !d.annual?.length) return <FnScreen code="FXFC" title={S.title}><Unavailable what="FX survey" /></FnScreen>
