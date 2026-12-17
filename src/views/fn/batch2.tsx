@@ -14,6 +14,7 @@ import { tickerKey } from '@/lib/static'
 import { lang } from '@/lib/settings'
 import { safeUrl } from '../../lib/safe.mjs'
 import { EVENT_KINDS, buildEvents, type Ev as EvT } from '../../lib/chartEvents.mjs'
+import { useUrlState, Q } from '../../hooks/useUrlState'
 
 const L = (en: string, pt: string) => (lang() === 'pt' ? pt : en)
 const isoAgo = (iso: string, days: number) => new Date(Date.parse(iso.slice(0, 10) + 'T12:00:00Z') - days * 864e5).toISOString().slice(0, 10)
@@ -43,7 +44,7 @@ const sectorName = (raw: string) => { const x = (raw || '').replace(/\s+/g, ' ')
 
 export function MEMBView() {
   const { data: u, err } = useJSON<any>('universe.json')
-  const [per, setPer] = useState('1D'), [sort, setSort] = useState('weight'), [sec, setSec] = useState<string | null>(null)
+  const [per, setPer] = useUrlState('p', '1D', Q.text(/^[\w.^-]{1,6}$/)), [sort, setSort] = useUrlState('s', 'weight', Q.oneOf(['weight', 'contrib', 'ret'])), [sec, setSec] = useUrlState<string | null>('sec', null, Q.opt(Q.text()))
   const m = useMemo(() => {
     if (!u) return null
     const dates: string[] = u.dates, bv: (number | null)[] = u.close['^BVSP'] || []
