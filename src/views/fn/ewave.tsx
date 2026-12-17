@@ -142,7 +142,6 @@ export function EWAVEView({ ticker }: { ticker: string }) {
   const [showSubs, setShowSubs] = useState(true)
   const [showAlt, setShowAlt] = useState(false)
   const { rows: all, err } = useBars(ticker, tf)
-  const sideH = useFitH(600, 200)
   const desk = useDesktop()
   const cache = useRef(new Map<string, AutoAnalysis>())
   type AutoAnalysis = (Analysis & { auto?: { sens: string; k: number } | null }) | null
@@ -475,7 +474,7 @@ export function EWAVEView({ ticker }: { ticker: string }) {
       </div>
       <div className="grid gap-2 fn-grid" style={{ gridTemplateColumns: '1fr 300px' }}>
         <FnChart panes={calc.panes} height={600} alwaysLegend rightMargin={desk ? 0.18 : 0.3} rightSlack={Math.round(calc.rows.length * 0.6)} overlay={calc.overlay} viewKey={[ticker, tf, period, viewNonce].join('|')} />
-        <div className="overflow-y-auto space-y-2 text-[12px]" style={{ maxHeight: sideH }} data-ew-side>
+        <EwSide>
           {b && <W35 b={b} div={calc.div} pp={calc.pp} />}
           <Panel title={L('Current count', 'Contagem atual')}>
             {!b ? <div className="px-2 py-2" data-ew-nocount-panel style={{ color: C.amber }}>{noCountMsg}</div> : (
@@ -522,10 +521,17 @@ export function EWAVEView({ ticker }: { ticker: string }) {
               {a?.minors.map((mn, i) => <div key={'m' + i} style={{ color: DEG_COLOR[2] }}>{L('Inside', 'Dentro de')} {waveText(mn.wave, 1)}: {mn.pts.filter(p => p.label !== '0').map(p => waveText(p.label, 2)).join(' ')}{mn.developing ? L(' (in progress)', ' (em curso)') : ''}</div>)}</div>
           </Panel>}
           <div className="px-1 text-[11px]" style={{ color: C.muted }}>{L('* pivot still forming. Subjective and educational; not a recommendation.', '* pivô ainda em formação. Subjetivo e educacional; não é recomendação.')}</div>
-        </div>
+        </EwSide>
       </div>
     </FnScreen>
   )
+}
+
+/** painel lateral: dentro do FitArea, então acompanha a escala do encaixe (antes o useFitH era chamado fora do
+ *  provedor e o painel ficava fixo em 600 px; em telas baixas o gráfico era esmagado até a escala mínima) */
+function EwSide({ children }: { children: React.ReactNode }) {
+  const sideH = useFitH(600, 300)
+  return <div className="overflow-y-auto space-y-2 text-[12px]" style={{ maxHeight: sideH }} data-ew-side>{children}</div>
 }
 
 /** destaque das ondas 3 e 5 (os impulsos principais): tamanho, razão à onda 1, alvos de Fibonacci e divergência no RSI */
