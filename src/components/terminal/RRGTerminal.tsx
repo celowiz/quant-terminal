@@ -14,6 +14,8 @@ import { MONO } from './chartTheme'
 import { fmtDate } from '../../lib/dates'
 import { TickerPicker } from '../fn/TickerPicker'
 import { withTicker } from '../../lib/tickerPicker.mjs'
+import { writeUrlParams } from '../../hooks/useUrlState'
+import { decodeParam, int, bool, list, text } from '../../lib/urlState.mjs'
 
 const Q: Record<string, { c: string; n: string; d: string }> = {
   Leading:   { c: tc('#3DDC84'), n: 'LEADING',   d: 'Relative strength and momentum above 100' },
@@ -78,7 +80,6 @@ export default function RRGTerminal() {
   const [uni, setUni] = useState<Uni>('sec')
   const pickMkt = (m: Mkt, u: Uni = uni) => { setMkt(m); setUni(u); setBench(mktBench(m)); setSel(selOf(m, u)); setHidden(new Set()); setEndOff(0); setPlaying(false); setData(null) }
   const pickUni = (u: Uni) => { setUni(u); setSel(selOf('us', u)); setHidden(new Set()); setData(null) }
-  useEffect(() => { const m = initMkt(), u = initUni(); if (m !== 'br' || mktBench('br') !== MKT.br.bench) pickMkt(m, u) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const [lbR, setLbR] = useState(10)
   const [lbM, setLbM] = useState(10)
   const [ema, setEma] = useState(true)
@@ -92,6 +93,27 @@ export default function RRGTerminal() {
   const [hover, setHover] = useState<Hover>(null)
   const boxRef = useRef<HTMLDivElement | null>(null)
   const [size, setSize] = useState({ w: 900, h: 600 })
+  // link compartilhável: ?m=us &u=stocks &b=benchmark &s=ativos &r=lookback RS &mo=lookback momentum &sma=1 &tl=rastro &e=semanas atrás &h=ocultos
+  const [urlReady, setUrlReady] = useState(false)
+  useEffect(() => {
+    const m = initMkt(), u = initUni()
+    if (m !== 'br' || mktBench('br') !== MKT.br.bench) pickMkt(m, u)
+    const q = window.location.search, K = text(/^[\w.^=-]{1,24}$/)
+    const b = decodeParam(q, 'b', K, ''); if (b) setBench(b)
+    const ss = decodeParam<string[] | null>(q, 's', list(K, 60, 1), null); if (ss) setSel(ss)
+    setLbR(decodeParam(q, 'r', int(2, 52), 10)); setLbM(decodeParam(q, 'mo', int(1, 52), 10))
+    setEma(!decodeParam(q, 'sma', bool, false)); setTail(decodeParam(q, 'tl', int(1, 26), 12))
+    setEndOff(decodeParam(q, 'e', int(0, 520), 0))
+    const hh = decodeParam<string[]>(q, 'h', list(K, 60), []); if (hh.length) setHidden(new Set(hh))
+    setUrlReady(true)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!urlReady) return
+    const selDef = selOf(mkt, uni).join(','), cur = sel.join(',')
+    writeUrlParams({ m: mkt === 'us' ? 'us' : null, u: mkt === 'us' && uni === 'stk' ? 'stocks' : null, b: bench === mktBench(mkt) ? null : bench,
+      s: cur === selDef ? null : cur || null, r: lbR === 10 ? null : String(lbR), mo: lbM === 10 ? null : String(lbM), sma: ema ? null : '1',
+      tl: tail === 12 ? null : String(tail), e: playing || !endOff ? null : String(endOff), h: hidden.size ? [...hidden].join(',') : null })
+  }, [urlReady, mkt, uni, bench, sel, lbR, lbM, ema, tail, endOff, playing, hidden])
 
   useEffect(() => { getJSON<TickersFile>('tickers.json').then(f => { setAvailable(f.tickers.map(t => t.key)); setK2t(Object.fromEntries(f.tickers.map(t => [t.key, t.ticker]))) }) }, [])
   useEffect(() => {
