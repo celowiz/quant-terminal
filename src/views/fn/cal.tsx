@@ -12,6 +12,7 @@ import { trackShare } from '../../lib/track'
 import { toast } from '../../components/ShareMenu'
 import { safeUrl, safeLogo } from '../../lib/safe.mjs'
 import { calName, dayCols } from '../../lib/calNames.mjs'
+import { useUrlState, Q } from '../../hooks/useUrlState'
 
 type Link = { date: string | null; link?: string | null; time?: string | null }
 export type CalRow = {
@@ -300,14 +301,16 @@ function usePostMode() {
 
 export function CALView() {
   const { data, err } = useJSON<CalData>('calendar.json')
-  const [tab, setTab] = useState(0)
-  const [mon, setMon] = useState<string | null>(null)
-  const [month, setMonth] = useState<string | null>(null)
-  const [sel, setSel] = useState<CalRow | null>(null)
+  // ?t=aba &wk=segunda-feira da semana &mo=AAAA-MM &sel=ticker &pn=0 (painel recolhido); ?post=1 segue como antes
+  const [tab, setTab] = useUrlState('t', 0, Q.int(0, 2))
+  const [mon, setMon] = useUrlState<string | null>('wk', null, Q.opt(Q.date))
+  const [month, setMonth] = useUrlState<string | null>('mo', null, Q.opt(Q.text(/^\d{4}-\d{2}$/)))
+  const [selTk, setSelTk] = useUrlState<string | null>('sel', null, Q.opt(Q.text()))
+  const sel = useMemo(() => (selTk ? data?.rows.find(r => r.ticker === selTk) ?? null : null), [selTk, data])
+  const setSel = (r: CalRow | null) => setSelTk(r ? r.ticker : null)
   const [exporting, setExporting] = useState(false)
-  const [panel, setPanel] = useState(true)
-  useEffect(() => { try { if (localStorage.getItem(PANEL_KEY) === '0') setPanel(false) } catch { /* sem storage */ } }, [])
-  const togglePanel = () => setPanel(p => { try { localStorage.setItem(PANEL_KEY, p ? '0' : '1') } catch { /* sem storage */ } return !p })
+  const [panel, setPanel] = useUrlState('pn', true, Q.bool, { store: PANEL_KEY })
+  const togglePanel = () => setPanel(p => !p)
   const [modal, setModal] = useState(false)
   const [post, togglePost, postForced] = usePostMode()
   const pick = (r: CalRow) => { setSel(r); if (!panel) setModal(true) }
