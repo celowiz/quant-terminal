@@ -249,7 +249,7 @@ const S_ECTR = {
 const TOPN = 15
 export function ECTRView() {
   const { data: d, err } = useJSON<any>('ectr.json')
-  const [tab, setTab] = useState(0), [flow, setFlow] = useState<'both' | 'exp' | 'imp'>('both'), [yr, setYr] = useState<number | null>(null)
+  const [tab, setTab] = useUrlState('t', 0, Q.int(0, 9)), [flow, setFlow] = useUrlState<'both' | 'exp' | 'imp'>('f', 'both', Q.oneOf(['both', 'exp', 'imp'])), [yr, setYr] = useUrlState<number | null>('y', null, Q.opt(Q.int(1990, 2100)))
   const S = S_ECTR
   const year = yr ?? d?.last_year
   const v = useMemo(() => {
