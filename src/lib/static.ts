@@ -51,6 +51,11 @@ const readPrices = async (k: string) => unpackPrices(await getJSON<Price[] | Pri
 const readRecent = async (k: string) => {
   try { return unpackPrices(await getJSON<PriceCols>(`prices/r/${k}.json`)) } catch { return readPrices(k) }
 }
+/** prices/h/w|m/<key>.json: histórico longo já em barras semanais/mensais (máximo disponível na fonte; gerado por
+ *  pipeline/build_history.py). Ausente (artefato antigo ou ativo sem arquivo) → null, e o chamador agrega o diário. */
+const readLong = async (k: string, tf: 'w' | 'm'): Promise<Price[] | null> => {
+  try { const r = unpackPrices(await getJSON<PriceCols>(`prices/h/${tf}/${k}.json`)); return r.length ? r : null } catch { return null }
+}
 
 export const listTickers = async () => (await getJSON<TickersFile>('tickers.json')).tickers.map(t => t.ticker).sort()
 export const tickerMeta = async (ticker: string) => {
@@ -75,9 +80,14 @@ export const RECENT_PERIODS = new Set(['1M', '3M', '6M', 'YTD', '1A'])
 /** Equivalente a GET /prices/{ticker}?start_date&end_date&timeframe.
  *  recent=true: lê só os ~2 últimos anos (bem menor); use quando o período pedido cabe nisso. */
 export async function getPrices(ticker: string, start?: string, end?: string, timeframe = 'd', recent = false): Promise<Price[]> {
-  const rows = (await (recent ? readRecent : readPrices)(tickerKey(ticker)))
+  const key = tickerKey(ticker)
+  const agg = ['w', 'm', 'q', 'y'].includes(timeframe)
+  // barras semanais/mensais (e trimestrais/anuais, agregadas das mensais) usam o histórico longo quando ele existe
+  const long = agg && !recent ? await readLong(key, timeframe === 'w' ? 'w' : 'm') : null
+  const rows = (long ?? await (recent ? readRecent : readPrices)(key))
     .filter(r => (!start || r.time >= start) && (!end || r.time <= end))
-  if (timeframe === 'd' || !['w', 'm', 'q', 'y'].includes(timeframe)) return rows
+  if (timeframe === 'd' || !agg) return rows
+  if (long && (timeframe === 'w' || timeframe === 'm')) return rows
   const out: Price[] = []
   let cur: Price | null = null, curKey = ''
   for (const r of rows) {
