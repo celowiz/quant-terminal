@@ -295,7 +295,7 @@ export function ECONView() {
   }, [d0, lv.data, usLv.data])
   const econAt = Math.max(lv.at || 0, usLv.at || 0)
   const live: LiveInfo | null = econAt ? { kind: 'checked', at: econAt } : null
-  const [sel, setSel] = useState<string>('SGS13522')
+  const [sel, setSel] = useUrlState<string>('sel', 'SGS13522', Q.text(/^[\w.^-]{1,24}$/))
   const [more, setMore] = useState(false)
   const desk = useDesktop()
   const title = eL('Economic indicators and expectations', 'Indicadores econômicos e expectativas')
