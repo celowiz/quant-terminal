@@ -12,6 +12,8 @@ import { rsi } from '../../lib/quant'
 import type { IChartApi } from 'lightweight-charts'
 import { regionAt } from '../../lib/chartReset.mjs'
 import { marginOverlay, type ChartOverlay, type MarginLine, type MarginPath } from '../../components/fn/chartOverlay'
+import { writeUrlParams, useIsoLayoutEffect } from '../../hooks/useUrlState'
+import { decodeParam, oneOf, bool, range, type Win } from '../../lib/urlState.mjs'
 
 const L = (en: string, pt: string) => (lang() === 'pt' ? pt : en)
 type Sens = 'fine' | 'normal' | 'coarse'
@@ -26,6 +28,16 @@ const PRESETS: { tf: TF; p: string; en: string; pt: string; tip: [string, string
   { tf: 'm', p: '10A', en: '10Y M', pt: '10A M', tip: ['10 years, monthly bars', '10 anos, barras mensais'] },
 ]
 const PERIODS = [{ v: '1A', l: '1Y' }, { v: '2A', l: '2Y' }, { v: '5A', l: '5Y' }, { v: '10A', l: '10Y' }, { v: 'MAX', l: 'Max' }]
+/** período padrão por tipo de barra (parâmetro p omitido quando igual) */
+const DEF_P: Record<TF, string> = { d: '2A', w: '5A', m: '10A' }
+/** índices [lo, hi] das barras dentro da janela de datas (null se a janela não cobre ao menos 30 barras) */
+function winIdx(rows: { time: string }[], w: Win | null): { lo: number; hi: number } | null {
+  if (!w || !rows.length) return null
+  const lo = rows.findIndex(r => r.time >= w.a)
+  let hi = -1
+  for (let k = rows.length - 1; k >= 0; k--) if (rows[k].time <= w.b) { hi = k; break }
+  return lo >= 0 && hi - lo + 1 >= 30 ? { lo, hi } : null
+}
 const since = (last: string, p: string) => p === '1A' ? isoMinus(last, 0, 0, 1) : p === '2A' ? isoMinus(last, 0, 0, 2) : p === '5A' ? isoMinus(last, 0, 0, 5) : p === '10A' ? isoMinus(last, 0, 0, 10) : '0000'
 
 // notação por grau: maior ① Ⓐ · intermediário (1) (A) · menor i a
@@ -110,22 +122,23 @@ function shiftAnalysis(a: Analysis, off: number): Analysis {
 export function EWAVEView({ ticker }: { ticker: string }) {
   // período por tipo de barra: diário começa em 2A; semanal em 5A (2A semanal tem poucas barras e quase nunca dá contagem);
   // mensal em 10A
-  const [periods, setPeriods] = useState<Record<TF, string>>({ d: '2A', w: '5A', m: '10A' })
+  const [periods, setPeriods] = useState<Record<TF, string>>(DEF_P)
   const [tf, setTf] = useState<TF>('d')
   const period = periods[tf]
-  const setPeriod = (v: string) => { setPeriods(p => ({ ...p, [tf]: v })); setWin(null) }
-  const pickTf = (v: TF) => { setTf(v); setWin(null) }
+  const resetWin = () => { setWin(null); setDiffers(false); setMoved(false) }
+  const setPeriod = (v: string) => { setPeriods(p => ({ ...p, [tf]: v })); resetWin() }
+  const pickTf = (v: TF) => { setTf(v); resetWin() }
+  const pickSens = (v: Sens) => { setSens(v); resetWin() }
   // janela de análise FIXA (índices nas barras do período carregado); null = período inteiro.
   // Zoom/arrasto só mudam a visão; a contagem só muda com "Recalcular nesta janela", preset/período/barras/grau ou modo Auto.
-  const [win, setWin] = useState<{ lo: number; hi: number } | null>(null)
+  // Guardada em datas (início..fim) para caber na URL (?w=AAAA-MM-DD..AAAA-MM-DD).
+  const [win, setWin] = useState<Win | null>(null)
   const winRef = useRef(win); winRef.current = win
   // modo Auto (antigo comportamento): recalcula na faixa visível ~350 ms depois que o zoom/arrasto para. Padrão desligado.
   const [auto, setAuto] = useState(false)
   const autoRef = useRef(auto); autoRef.current = auto
-  useEffect(() => { try { if (localStorage.getItem(AUTO_KEY) === '1') setAuto(true) } catch { /* sem armazenamento */ } }, [])
   const toggleAuto = () => setAuto(v => { const n = !v; try { localStorage.setItem(AUTO_KEY, n ? '1' : '0') } catch { /* sem armazenamento */ } return n })
   const [sens, setSens] = useState<Sens>('normal')
-  useEffect(() => { setWin(null); setDiffers(false); setMoved(false) }, [period, tf, sens, ticker])
   const [showSubs, setShowSubs] = useState(true)
   const [showAlt, setShowAlt] = useState(false)
   const { rows: all, err } = useBars(ticker, tf)
@@ -135,6 +148,13 @@ export function EWAVEView({ ticker }: { ticker: string }) {
   type AutoAnalysis = (Analysis & { auto?: { sens: string; k: number } | null }) | null
   // visão atual (faixa lógica) e comparação com a janela analisada
   const rowsLenRef = useRef(0)
+  const rowsRef = useRef<{ time: string }[]>([])
+  const toWin = (lo: number, hi: number): Win | null => { const r = rowsRef.current; return r[lo] && r[hi] ? { a: r[lo].time, b: r[hi].time } : null }
+  // estado compartilhável na URL: lido uma vez antes da 1ª pintura; depois cada mudança regrava (replaceState)
+  const [loaded, setLoaded] = useState(false)
+  const loadedRef = useRef(false)
+  const urlView = useRef<Win | null>(null)   // ?v= ainda não aplicada ao gráfico
+  const vTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const lastRange = useRef<{ from: number; to: number } | null>(null)
   const [differs, setDiffers] = useState(false)   // visão difere materialmente da janela analisada → oferece "Recalcular"
@@ -150,6 +170,12 @@ export function EWAVEView({ ticker }: { ticker: string }) {
     const m = !!vis && (vis.lo > aw.lo + 1 || vis.hi < aw.hi - 1 || vis.lo < aw.lo - 1 || vis.hi > aw.hi + 1)
     setDiffers(p => (p === d ? p : d))
     setMoved(p => (p === (m || d) ? p : m || d))
+    // ?v= (zoom visível): só depois de aplicar a visão vinda do link; omitida quando a visão é a janela analisada
+    if (loadedRef.current && !urlView.current && vis) {
+      if (vTimer.current) clearTimeout(vTimer.current)
+      const vw = m || d ? { a: rowsRef.current[vis.lo]?.time, b: rowsRef.current[vis.hi]?.time } : null
+      vTimer.current = setTimeout(() => writeUrlParams({ v: vw && vw.a && vw.b ? range.enc(vw) : null }), 300)
+    }
   }, [])
   // modo Auto: aplica a faixa visível como nova janela (comportamento antigo)
   const applyRange = useCallback(() => {
@@ -161,11 +187,11 @@ export function EWAVEView({ ticker }: { ticker: string }) {
     if (!v) return
     const { lo, hi } = v
     const full = lo <= 1 && hi >= n - 2
-    const cur = winRef.current
+    const cur = winRef.current, aw = analyzedRef.current
     if (full) { if (cur) setWin(null); return }
     if (hi - lo + 1 < 30) return
-    if (cur && Math.abs(cur.lo - lo) <= 1 && Math.abs(cur.hi - hi) <= 1) return
-    setWin({ lo, hi })
+    if (cur && Math.abs(aw.lo - lo) <= 1 && Math.abs(aw.hi - hi) <= 1) return
+    setWin(toWin(lo, hi))
   }, [])
   const onRange = useCallback((r: { from: number; to: number } | null) => {
     if (r) lastRange.current = { from: r.from, to: r.to }
@@ -174,13 +200,13 @@ export function EWAVEView({ ticker }: { ticker: string }) {
     if (timer.current) clearTimeout(timer.current)
     timer.current = setTimeout(applyRange, 350)
   }, [applyRange, checkView])
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); if (vTimer.current) clearTimeout(vTimer.current) }, [])
   // leva a visão de volta à janela analisada (sem recalcular)
   const pendingView = useRef<'analyzed' | null>(null)
-  const showAnalyzed = useCallback(() => {
+  const showBars = useCallback((aw: { lo: number; hi: number }) => {
     const chart = chartRef.current, n = rowsLenRef.current
     if (!chart || !n) return
-    const ts = chart.timeScale(), aw = analyzedRef.current, def = defaultRange.current
+    const ts = chart.timeScale(), def = defaultRange.current
     try {
       if (aw.lo <= 0 && aw.hi >= n - 1) { ts.fitContent(); return }
       const to = aw.hi >= n - 2 && def ? def.to : aw.hi + 0.5
@@ -191,6 +217,7 @@ export function EWAVEView({ ticker }: { ticker: string }) {
       ts.setVisibleLogicalRange({ from: aw.lo - 0.5, to })
     } catch { /* gráfico removido */ }
   }, [])
+  const showAnalyzed = useCallback(() => showBars(analyzedRef.current), [showBars])
   // "Recalcular nesta janela": a faixa visível vira a janela analisada
   const recalcHere = () => {
     const n = rowsLenRef.current, v = lastRange.current ? visibleBars(lastRange.current, n) : null
@@ -201,7 +228,7 @@ export function EWAVEView({ ticker }: { ticker: string }) {
     const aw = analyzedRef.current
     if (Math.abs(v.lo - aw.lo) <= 1 && Math.abs(v.hi - aw.hi) <= 1) { setDiffers(false); return }
     const full = v.lo <= 1 && v.hi >= n - 2
-    setWin(full ? null : { lo: v.lo, hi: v.hi })
+    setWin(full ? null : toWin(v.lo, v.hi))
     setDiffers(false)
   }
   const [tooShort, setTooShort] = useState(false)
@@ -210,6 +237,30 @@ export function EWAVEView({ ticker }: { ticker: string }) {
   const [viewNonce, setViewNonce] = useState(0)
   const backToPeriod = () => { pendingView.current = null; setWin(null); setDiffers(false); setViewNonce(n => n + 1) }
   const applyPreset = (p: typeof PRESETS[number]) => { setTf(p.tf); setPeriods(s => ({ ...s, [p.tf]: p.p })); setWin(null); setDiffers(false); setMoved(false) }
+  // link compartilhável: ?b=d|w|m &p=1A|2A|5A|10A|MAX &g=fine|normal|coarse &sub=0 &alt=1 &auto=1 &w=início..fim &v=início..fim
+  useIsoLayoutEffect(() => {
+    const q = window.location.search
+    const tf0 = decodeParam(q, 'b', oneOf<TF>(['d', 'w', 'm']), 'd')
+    setTf(tf0)
+    setPeriods(x => ({ ...x, [tf0]: decodeParam(q, 'p', oneOf(PERIODS.map(o => o.v)), DEF_P[tf0]) }))
+    setSens(decodeParam(q, 'g', oneOf<Sens>(['fine', 'normal', 'coarse']), 'normal'))
+    setShowSubs(decodeParam(q, 'sub', bool, true))
+    setShowAlt(decodeParam(q, 'alt', bool, false))
+    let au = false
+    try { au = localStorage.getItem(AUTO_KEY) === '1' } catch { /* sem armazenamento */ }
+    setAuto(decodeParam(q, 'auto', bool, au))
+    const w0 = decodeParam(q, 'w', range, null), v0 = decodeParam(q, 'v', range, null)
+    setWin(w0)
+    urlView.current = v0
+    if (w0 && !v0) pendingView.current = 'analyzed'
+    loadedRef.current = true
+    setLoaded(true)
+  }, [])
+  useEffect(() => {
+    if (!loaded) return
+    writeUrlParams({ b: tf === 'd' ? null : tf, p: period === DEF_P[tf] ? null : period, g: sens === 'normal' ? null : sens,
+      sub: showSubs ? null : '0', alt: showAlt ? '1' : null, auto: auto ? '1' : null, w: win ? range.enc(win) : null })
+  }, [loaded, tf, period, sens, showSubs, showAlt, auto, win])
   const noCountMsg = L(
     'No Elliott count passes the rules in this window, even with finer degrees. Try another preset or period above, or zoom/drag to a smaller range and click "Recalculate for this window".',
     'Nenhuma contagem de Elliott passa nas regras nesta janela, mesmo com graus mais finos. Tente outro atalho ou período acima, ou dê zoom/arraste até uma faixa menor e clique em "Recalcular nesta janela".')
@@ -224,20 +275,21 @@ export function EWAVEView({ ticker }: { ticker: string }) {
     let shortHist = period !== 'MAX' && rows.length === all.length && all[0].time > from
     let usedMax = false
     // barras analisadas: a janela fixa escolhida ou o período inteiro
-    const lo = win ? Math.max(0, Math.min(win.lo, rows.length - 1)) : 0
-    const hi = win ? Math.max(lo, Math.min(win.hi, rows.length - 1)) : rows.length - 1
-    const sub = win ? rows.slice(lo, hi + 1) : rows
+    const wi = winIdx(rows, win)
+    const lo = wi ? wi.lo : 0
+    const hi = wi ? wi.hi : rows.length - 1
+    const sub = wi ? rows.slice(lo, hi + 1) : rows
     const ck = [ticker, tf, sens, period, rows.length, rows[rows.length - 1]?.time, lo, hi].join('|')
     let a: Analysis | null
     if (cache.current.has(ck)) a = cache.current.get(ck)!
     else {
       a = sub.length >= 30 ? analyzeAuto(sub, sens) : null
-      if (a && win) a = shiftAnalysis(a, lo)
+      if (a && wi) a = shiftAnalysis(a, lo)
       cache.current.set(ck, a)
       if (cache.current.size > 80) cache.current.delete(cache.current.keys().next().value as string)
     }
     // semanal 5A / mensal 10A sem contagem no período escolhido: tenta o histórico completo
-    if (!win && ((tf === 'w' && period === '5A') || (tf === 'm' && period === '10A')) && !a?.best && rows.length < all.length) {
+    if (!wi && ((tf === 'w' && period === '5A') || (tf === 'm' && period === '10A')) && !a?.best && rows.length < all.length) {
       const fk = [ticker, tf, sens, 'MAX', all.length, all[all.length - 1]?.time, 0, all.length - 1].join('|')
       let full: AutoAnalysis
       if (cache.current.has(fk)) full = cache.current.get(fk)!
@@ -304,7 +356,7 @@ export function EWAVEView({ ticker }: { ticker: string }) {
       ts.subscribeVisibleLogicalRangeChange(onRange)
       // faixa padrão depois do fitContent e da remedição (alguns quadros)
       let rafs = 0
-      const grab = (k: number) => { rafs = requestAnimationFrame(() => { if (k > 0) grab(k - 1); else { try { const r = ts.getVisibleLogicalRange(); if (r && !defaultRange.current) defaultRange.current = { from: r.from, to: r.to } } catch { /* removido */ } if (pendingView.current) { pendingView.current = null; showAnalyzed() } try { const r = ts.getVisibleLogicalRange(); if (r) lastRange.current = { from: r.from, to: r.to } } catch { /* removido */ } checkView() } }) }
+      const grab = (k: number) => { rafs = requestAnimationFrame(() => { if (k > 0) grab(k - 1); else { try { const r = ts.getVisibleLogicalRange(); if (r && !defaultRange.current) defaultRange.current = { from: r.from, to: r.to } } catch { /* removido */ } if (urlView.current) { const uv = winIdx(rows, urlView.current) || (() => { const a = rows.findIndex(r => r.time >= urlView.current!.a); let b = -1; for (let q = rows.length - 1; q >= 0; q--) if (rows[q].time <= urlView.current!.b) { b = q; break } return a >= 0 && b >= a ? { lo: a, hi: b } : null })(); urlView.current = null; pendingView.current = null; if (uv) showBars(uv) } else if (pendingView.current) { pendingView.current = null; showAnalyzed() } try { const r = ts.getVisibleLogicalRange(); if (r) lastRange.current = { from: r.from, to: r.to } } catch { /* removido */ } checkView() } }) }
       defaultRange.current = null
       grab(4)
       const notes: HTMLElement[] = []
@@ -318,7 +370,7 @@ export function EWAVEView({ ticker }: { ticker: string }) {
       if (!b) note(noCountMsg, '8px', 'data-ew-nocount')
       // fora da janela analisada: leve sombreado, para mostrar a que trecho a contagem pertence
       const shades: HTMLDivElement[] = []
-      if (win) {
+      if (wi) {
         for (const side of ['l', 'r'] as const) {
           const d = document.createElement('div')
           d.setAttribute('data-ew-shade', side)
@@ -360,12 +412,13 @@ export function EWAVEView({ ticker }: { ticker: string }) {
       }
     }
     return { rows, a, panes, div, pp, overlay, lo, hi, shortHist, usedMax, autoDeg: (a as AutoAnalysis)?.auto ?? null }
-  }, [all, period, sens, showSubs, showAlt, ticker, tf, win, onRange, noCountMsg, checkView, showAnalyzed])
+  }, [all, period, sens, showSubs, showAlt, ticker, tf, win, onRange, noCountMsg, checkView, showAnalyzed, showBars])
 
   const note = useMemo(() => L(
     'Automatic, rule-based wave count on daily, weekly or monthly bars of the selected period. Educational and subjective: not a recommendation.',
     'Contagem automática de ondas, baseada em regras, nas barras diárias, semanais ou mensais do período. Educacional e subjetiva: não é recomendação.'), [])
   rowsLenRef.current = calc?.rows.length ?? 0
+  rowsRef.current = calc?.rows ?? []
   if (calc) analyzedRef.current = { lo: calc.lo, hi: calc.hi }
   useEffect(() => { checkView() }, [calc, checkView])
   if (!calc) return <FnScreen code="EWAVE" ticker={ticker} note={note}><Loading err={err} /></FnScreen>
@@ -384,7 +437,7 @@ export function EWAVEView({ ticker }: { ticker: string }) {
     <FnScreen code="EWAVE" ticker={ticker} title={L('Elliott Wave', 'Ondas de Elliott')} ownTitle note={note}
       right={<>
         <Field label={L('Bars', 'Barras')}><Btns opts={[{ v: 'd', l: L('Daily', 'Diário') }, { v: 'w', l: L('Weekly', 'Semanal') }, { v: 'm', l: L('Monthly', 'Mensal') }]} value={tf} onChange={pickTf} /></Field>
-        <Field label={L('Degree', 'Grau')}><Btns opts={[{ v: 'fine', l: L('Fine', 'Fino') }, { v: 'normal', l: L('Normal', 'Normal') }, { v: 'coarse', l: L('Large', 'Amplo') }]} value={sens} onChange={setSens} /></Field>
+        <Field label={L('Degree', 'Grau')}><Btns opts={[{ v: 'fine', l: L('Fine', 'Fino') }, { v: 'normal', l: L('Normal', 'Normal') }, { v: 'coarse', l: L('Large', 'Amplo') }]} value={sens} onChange={pickSens} /></Field>
         {tog(showSubs, setShowSubs, 'Sub-waves', 'Subondas', 'subs')}
         {tog(showAlt, setShowAlt, 'Alternate', 'Alternativa', 'alt')}
         {tog(auto, toggleAuto, 'Auto', 'Auto', 'auto', L('Auto: recount on the visible range after zooming or dragging', 'Auto: recontar na faixa visível depois de zoom ou arrasto'))}
