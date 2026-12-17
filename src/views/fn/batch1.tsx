@@ -127,7 +127,7 @@ const USMM_DESC: Record<string, [string, string]> = {
 }
 export function USMMView() {
   const { data: d, err } = useJSON<any>('usmm.json')
-  const [rng, setRng] = useState('1Y'), [sel, setSel] = useState('SOFR')
+  const [rng, setRng] = useUrlState<string>('p', '1Y', Q.oneOf([...RANGES])), [sel, setSel] = useUrlState('sel', 'SOFR', Q.text())
   const last = d?.latest?.[0]?.date
   const from = last ? rangeFrom(last, rng) : null
   const disp = useMemo(() => !d ? [] : cut(d.history[sel], from).filter((r: any) => r[2] != null && r[5] != null).map((r: any) => ({ time: r[0], value: Math.round((r[5] - r[2]) * 100) })), [d, sel, from])
