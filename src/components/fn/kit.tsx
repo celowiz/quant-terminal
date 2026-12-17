@@ -186,7 +186,7 @@ export function FnScreen({ code, ticker, title, ownTitle, tabs, tab, setTab, rig
       {tabs && tabs.length > 0 && (
         <div className="flex flex-wrap gap-0 border-b shrink-0 fn-strip max-lg:flex-nowrap max-lg:overflow-x-auto" style={{ borderColor: C.line, background: tc('#050505') }}>
           {tabs.map((t, i) => (
-            <button key={t} data-fn-tab onClick={() => setTab && setTab(i)} className="px-3 py-1 text-[12px] border-r max-lg:shrink-0 max-lg:whitespace-nowrap"
+            <button key={t} data-fn-tab aria-pressed={tab === i} onClick={() => setTab && setTab(i)} className="px-3 py-1 text-[12px] border-r max-lg:shrink-0 max-lg:whitespace-nowrap"
               style={{ borderColor: C.line, color: tab === i ? tc('#000') : C.amber, background: tab === i ? C.amber : 'transparent' }}>
               <span style={{ color: tab === i ? tc('#000') : C.white }}>{i + 1})</span> {tx(t)}
             </button>
@@ -293,7 +293,7 @@ export function Btns({ opts, value, onChange }: { opts: { v: any; l: string }[] 
   return (
     <div className="flex gap-0 border" style={{ borderColor: C.line }}>
       {list.map(o => (
-        <button key={String(o.v)} onClick={() => { if (value !== o.v) trackPeriod(o.v); onChange(o.v) }} className="px-2 py-[1px] text-[12px] border-r last:border-r-0"
+        <button key={String(o.v)} aria-pressed={value === o.v} onClick={() => { if (value !== o.v) trackPeriod(o.v); onChange(o.v) }} className="px-2 py-[1px] text-[12px] border-r last:border-r-0"
           style={{ borderColor: C.line, background: value === o.v ? C.amber : 'transparent', color: value === o.v ? tc('#000') : C.amber }}>{perLabel(o.l)}</button>
       ))}
     </div>
