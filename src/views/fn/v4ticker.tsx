@@ -432,7 +432,7 @@ export { FAView } from './fa'
 export function MRRView({ ticker }: { ticker: string }) {
   const { data: u, err } = useJSON<any>('universe.json')
   const { rows: px } = usePrices(ticker)
-  const [tab, setTab] = useState(0), [per, setPer] = useState('1M')
+  const [tab, setTab] = useUrlState('t', 0, Q.int(0, 1)), [per, setPer] = useUrlState('p', '1M', Q.oneOf(['1D', '1S', '1M', '3M', 'YTD', '1A']))
   const rank = useMemo(() => {
     if (!u) return null
     const D: string[] = u.dates, L = D.length - 1
