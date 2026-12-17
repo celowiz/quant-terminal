@@ -8,6 +8,7 @@ import FnChart from '../../components/fn/FnChart'
 import { href } from '../../lib/static'
 import { covers, FUNCTION_UNIVERSE } from '../../lib/activeTicker.mjs'
 import { prepare, ttm, ratios, yoy, isOneOff, splitRows, type FRow } from '../../lib/fund.mjs'
+import { useUrlState, Q } from '../../hooks/useUrlState'
 
 const L = (en: string, pt: string) => (lang() === 'pt' ? pt : en)
 const loc = () => (lang() === 'pt' ? 'pt-BR' : numLocale())
@@ -59,8 +60,8 @@ export function FUNDView({ ticker }: { ticker: string }) {
 
 function FUNDBody({ ticker }: { ticker: string }) {
   const { data: d, err } = useJSON<any>(corpPath(ticker))
-  const [tab, setTab] = useState(0)
-  const [per, setPer] = useState<'a' | 'q'>('a')
+  const [tab, setTab] = useUrlState('t', 0, Q.int(0, 3))
+  const [per, setPer] = useUrlState<'a' | 'q'>('b', 'a', Q.oneOf(['a', 'q']))
   const wide = useMedia('(min-width: 768px)')
   const scRef = useRef<HTMLDivElement | null>(null)
   const [moreRight, setMoreRight] = useState(false)
