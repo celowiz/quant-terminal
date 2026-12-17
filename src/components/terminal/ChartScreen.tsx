@@ -12,7 +12,9 @@ import { covers } from '../../lib/activeTicker.mjs'
 import { EVENT_KINDS, buildEvents, eventsByBar, eventMarkers, type Ev, type EvKind } from '../../lib/chartEvents.mjs'
 import { rulerStats, rulerNext } from '../../lib/ruler.mjs'
 import { heikinAshi, bollinger, volumeProfile, priceDecimals } from '../../lib/studies.mjs'
-import { putCarry, takeCarry } from '../../lib/chartCarry'
+import { putCarry, takeCarry, type Carry } from '../../lib/chartCarry'
+import { writeUrlParams } from '../../hooks/useUrlState'
+import { decodeParam, oneOf, bool, range, list, int } from '../../lib/urlState.mjs'
 import { trackPeriod } from '../../lib/track'
 import { T, MONO } from './chartTheme'
 const BOLL = tc('#26C6DA')
@@ -32,6 +34,23 @@ const PERIODS: { k: string; label: string; from: (d: Date) => Date | null }[] = 
 ]
 const TFS = [{ v: 'd', l: 'Daily', pt: 'Diário' }, { v: 'w', l: 'Weekly', pt: 'Semanal' }, { v: 'm', l: 'Monthly', pt: 'Mensal' }, { v: 'q', l: 'Quarterly', pt: 'Trimestral' }, { v: 'y', l: 'Yearly', pt: 'Anual' }]
 const L = (en: string, pt: string) => (lang() === 'pt' ? pt : en)
+/** link compartilhável: ?p=período | ?w=início..fim (datas livres) &b=d|w|m|q|y &vol=0 &ma=50,200 (ou -) &ha=1 &bb=1 &vp=1 &ev=1 */
+const URL_KEYS = ['p', 'w', 'b', 'vol', 'ma', 'ev']
+const smaDefault = (mode: 'line' | 'candle') => (mode === 'candle' ? [50, 200] : [])
+function urlCarry(ticker: string, mode: 'line' | 'candle'): Carry | null {
+  if (typeof window === 'undefined') return null
+  const q = window.location.search
+  let sp: URLSearchParams
+  try { sp = new URLSearchParams(q) } catch { return null }
+  if (!URL_KEYS.some(k => sp.has(k))) return null
+  const w = decodeParam(q, 'w', range, null)
+  const period = w ? '' : decodeParam(q, 'p', oneOf(PERIODS.map(x => x.k)), '1A')
+  return {
+    ticker, period, start: w?.a ?? '', end: w?.b ?? '', tf: decodeParam(q, 'b', oneOf(TFS.map(x => x.v)), 'd'),
+    full: w ? true : !RECENT_PERIODS.has(period), showVol: decodeParam(q, 'vol', bool, true),
+    smaOn: sp.get('ma') === '-' ? [] : decodeParam(q, 'ma', list(int(2, 400), 4), smaDefault(mode)), events: decodeParam(q, 'ev', bool, false),
+  }
+}
 const TITLES = {
   GP: ['GP · Line Chart', 'GP · Gráfico de linha'],
   GPL: ['GPL · Line Chart (Log)', 'GPL · Gráfico de linha (log)'],
@@ -102,7 +121,11 @@ export default function ChartScreen({ ticker, mode, log = false }: { ticker: str
     let c = null as ReturnType<typeof takeCarry>
     if (!carryRead.current) {
       carryRead.current = true
-      c = takeCarry(ticker)
+      c = takeCarry(ticker) ?? urlCarry(ticker, mode)
+      try {
+        const q = window.location.search
+        setHaOn(decodeParam(q, 'ha', bool, false)); setBollOn(decodeParam(q, 'bb', bool, false)); setVpOn(decodeParam(q, 'vp', bool, false))
+      } catch { /* sem URL */ }
       if (c) {
         if (c.period === '' || PERIODS.some(p => p.k === c!.period)) setPeriod(c.period)
         if (c.start) setStart(c.start)
@@ -120,7 +143,7 @@ export default function ChartScreen({ ticker, mode, log = false }: { ticker: str
         if (!c?.end && (!end || period === 'MAX') && rows.length) {
           const last = rows[rows.length - 1].time
           if (!end) setEnd(last)
-          const f = PERIODS.find(p => p.k === period)!.from(parseISO(last))
+          const f = (PERIODS.find(p => p.k === (c?.period || period)) || PERIODS[4]).from(parseISO(last))
           setStart(f ? format(f, 'yyyy-MM-dd') : rows[0].time)
         }
       } catch (e: any) { if (alive) setErr(String(e?.message || e)) }
@@ -203,6 +226,14 @@ export default function ChartScreen({ ticker, mode, log = false }: { ticker: str
   }, [])
   // período/timeframe novos: a régua antiga deixa de valer
   useEffect(() => { setPts([]); setPinned(null) }, [start, end, tf])
+  // regrava o link depois da 1ª carga (o estado já reflete a URL/carry); padrões ficam de fora
+  useEffect(() => {
+    if (!all.length) return
+    const ma = smaOn.join(',')
+    writeUrlParams({ p: period === '1A' || period === '' ? null : period, w: period === '' && start && end && start <= end ? start + '..' + end : null,
+      b: tf === 'd' ? null : tf, vol: showVol ? null : '0', ma: ma === smaDefault(mode).join(',') ? null : ma || '-',
+      ha: haOn ? '1' : null, bb: bollOn ? '1' : null, vp: vpOn ? '1' : null, ev: evOn ? '1' : null })
+  }, [all, period, start, end, tf, showVol, smaOn, haOn, bollOn, vpOn, evOn])
   const hlTitles = useMemo(() => [L('High', 'Máx'), L('Low', 'Mín')] as [string, string], [])
 
   const goTo = (path: string) => {
