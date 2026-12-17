@@ -655,7 +655,7 @@ export function GLCOView() {
 // ======================= MOST =======================
 export function MOSTView() {
   const { data: s, err } = useJSON<any>('screener.json')
-  const [tab, setTab] = useState(0)
+  const [tab, setTab] = useUrlState('t', 0, Q.int(0, 5))
   if (!s) return <FnScreen code="MOST"><Loading err={err} /></FnScreen>
   const R = (s.rows as any[]).filter(r => r.price != null).map(r => ({ ...r, rel: r.vol_fin && r.vol_fin_avg30 ? r.vol_fin / r.vol_fin_avg30 : null, dhi: r.hi52 ? (r.price / r.hi52 - 1) * 100 : null, dlo: r.lo52 ? (r.price / r.lo52 - 1) * 100 : null }))
   const sorters: ((a: any, b: any) => number)[] = [(a, b) => (b.vol_fin ?? 0) - (a.vol_fin ?? 0), (a, b) => (b.pct ?? -1e9) - (a.pct ?? -1e9), (a, b) => (a.pct ?? 1e9) - (b.pct ?? 1e9), (a, b) => (b.rel ?? 0) - (a.rel ?? 0), (a, b) => (b.dhi ?? -1e9) - (a.dhi ?? -1e9), (a, b) => (a.dlo ?? 1e9) - (b.dlo ?? 1e9)]
