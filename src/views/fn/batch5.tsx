@@ -302,7 +302,7 @@ function heat(v: number | null, lo: number, hi: number) {
 export function IVSView({ ticker }: { ticker: string }) {
   const ok = hasData('IVS', ticker)
   const { data: d, err } = useJSON<any>(ok ? `options/${tickerKey(ticker)}.json` : null)
-  const [minT, setMinT] = useState(1), [ax, setAx] = useState<'m' | 'K'>('m')
+  const [minT, setMinT] = useUrlState('n', 1, Q.numOf([1, 5, 20])), [ax, setAx] = useUrlState<'m' | 'K'>('x', 'm', Q.oneOf(['m', 'K']))
   const sf = useMemo(() => d ? surface(d.expiries, d.spot, GRID, 3, { minTrades: minT }) : [], [d, minT])
   if (!ok) return <FnScreen code="IVS" ticker={ticker}><NA ticker={ticker} what={L('listed options', 'opções listadas')} code="ivs" /></FnScreen>
   if (!d) return <FnScreen code="IVS" ticker={ticker}><Loading2 err={err} /></FnScreen>
