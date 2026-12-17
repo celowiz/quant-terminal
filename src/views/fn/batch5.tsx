@@ -14,7 +14,7 @@ import { bs, impliedVol } from '@/lib/bsm.mjs'
 import { fcfOf, fcfLtm, wacc, dcf, perShare, impliedG1, sensitivity } from '@/lib/dcf.mjs'
 import { netCost, profile, greeks, preset, pnl, type Leg } from '@/lib/osa.mjs'
 import { smile, ivAt, surface } from '@/lib/ivs.mjs'
-import { useUrlState, Q } from '../../hooks/useUrlState'
+import { useUrlState, Q as U } from '../../hooks/useUrlState'
 
 const L = (en: string, pt: string) => (lang() === 'pt' ? pt : en)
 const pct = (x: number | null | undefined, d = 1) => x == null || !isFinite(x) ? '—' : `${n(x * 100, d)}%`
@@ -57,10 +57,10 @@ export function DCFView({ ticker }: { ticker: string }) {
   const ok = hasData('DCF', ticker)
   const { data: d, err } = useJSON<any>(ok ? corpPath(ticker) : null)
   const { data: cv } = useJSON<any>(ok ? 'curves.json' : null)
-  const [bench, setBench] = useUrlState('vs', defaultBench(ticker), Q.text())
+  const [bench, setBench] = useUrlState('vs', defaultBench(ticker), U.text())
   const beta = useBeta(ticker, bench)
-  const [basis, setBasis] = useUrlState<'ltm' | 'fy' | 'avg3'>('fcf', 'ltm', Q.oneOf(['ltm', 'fy', 'avg3']))
-  const [ov, setOv] = useUrlState<DcfOv>('ov', {}, Q.rec(['rf', 'beta', 'erp', 'kd', 'tax', 'g1', 'gT']) as Q.Codec<DcfOv>)
+  const [basis, setBasis] = useUrlState<'ltm' | 'fy' | 'avg3'>('fcf', 'ltm', U.oneOf(['ltm', 'fy', 'avg3']))
+  const [ov, setOv] = useUrlState<DcfOv>('ov', {}, U.rec(['rf', 'beta', 'erp', 'kd', 'tax', 'g1', 'gT']) as U.Codec<DcfOv>)
   if (!ok) return <FnScreen code="DCF" ticker={ticker}><NA ticker={ticker} what={L('company financial statements', 'demonstrações financeiras')} code="dcf" /></FnScreen>
   if (!d) return <FnScreen code="DCF" ticker={ticker}><Loading2 err={err} /></FnScreen>
   const f = d.fundamentals, br = isBR(ticker), cur = br ? 'R$' : 'US$'
@@ -180,7 +180,7 @@ const PRESETS: [string, string, string][] = [
 const traded = (o: any) => o.trades > 0 && o.last > 0
 function atmIv(e: any, spot: number) { const s = smile(e, spot); const a = ivAt(s, 1); return a != null ? a / 100 : s.length ? s.reduce((x, p) => x + p.iv, 0) / s.length / 100 : null }
 /** ?l=tipo:lado:qtd:strike:vencimento,... (ex.: C:1:100:32:2027-01-15,C:-1:100:36:2027-01-15) */
-const LEGS: Q.Codec<Spec[] | null> = Q.opt({
+const LEGS: U.Codec<Spec[] | null> = U.opt({
   dec: raw => {
     const out: Spec[] = []
     for (const p of raw.split(',')) {
@@ -195,8 +195,8 @@ const LEGS: Q.Codec<Spec[] | null> = Q.opt({
 export function OSAView({ ticker }: { ticker: string }) {
   const ok = hasData('OSA', ticker)
   const { data: d, err } = useJSON<any>(ok ? `options/${tickerKey(ticker)}.json` : null)
-  const [ed, setEd] = useUrlState('e', '', Q.text(/^[\w-]{1,20}$/)), [pre, setPre] = useUrlState('st', 'bull_call', Q.text(/^\w{1,24}$/))
-  const [legs, setLegs] = useUrlState<Spec[] | null>('l', null, LEGS), [lot, setLot] = useUrlState('q', 100, Q.int(1, 1e7)), [hd, setHd] = useUrlState<number | null>('h', null, Q.opt(Q.int(0, 5000)))
+  const [ed, setEd] = useUrlState('e', '', U.text(/^[\w-]{1,20}$/)), [pre, setPre] = useUrlState('st', 'bull_call', U.text(/^\w{1,24}$/))
+  const [legs, setLegs] = useUrlState<Spec[] | null>('l', null, LEGS), [lot, setLot] = useUrlState('q', 100, U.int(1, 1e7)), [hd, setHd] = useUrlState<number | null>('h', null, U.opt(U.int(0, 5000)))
   const exps = (d?.expiries || []) as any[]
   const defIdx = useMemo(() => { let b = 0, bn = -1; exps.forEach((e, i) => { const c = [...e.calls, ...e.puts].filter(traded).length; if (e.bdays >= 5 && c > bn) { b = i; bn = c } }); return b }, [exps])
   if (!ok) return <FnScreen code="OSA" ticker={ticker}><NA ticker={ticker} what={L('listed options', 'opções listadas')} code="osa" /></FnScreen>
@@ -302,7 +302,7 @@ function heat(v: number | null, lo: number, hi: number) {
 export function IVSView({ ticker }: { ticker: string }) {
   const ok = hasData('IVS', ticker)
   const { data: d, err } = useJSON<any>(ok ? `options/${tickerKey(ticker)}.json` : null)
-  const [minT, setMinT] = useUrlState('n', 1, Q.numOf([1, 5, 20])), [ax, setAx] = useUrlState<'m' | 'K'>('x', 'm', Q.oneOf(['m', 'K']))
+  const [minT, setMinT] = useUrlState('n', 1, U.numOf([1, 5, 20])), [ax, setAx] = useUrlState<'m' | 'K'>('x', 'm', U.oneOf(['m', 'K']))
   const sf = useMemo(() => d ? surface(d.expiries, d.spot, GRID, 3, { minTrades: minT }) : [], [d, minT])
   if (!ok) return <FnScreen code="IVS" ticker={ticker}><NA ticker={ticker} what={L('listed options', 'opções listadas')} code="ivs" /></FnScreen>
   if (!d) return <FnScreen code="IVS" ticker={ticker}><Loading2 err={err} /></FnScreen>
