@@ -472,7 +472,7 @@ function HeatMap({ rows, scale }: { rows: any[]; scale: number }) {
 }
 
 export function HEATView() {
-  const [per, setPer] = useState('1D')
+  const [per, setPer] = useUrlState('p', '1D', Q.text(/^[\w.^-]{1,6}$/))
   const { rows, err, u, ibov } = useUniverseChanges(per)
   if (!rows) return <FnScreen code="HEAT"><Loading err={err} /></FnScreen>
   const scale = per === '1D' ? 3 : per === '1S' ? 6 : per === '1M' ? 10 : 25
