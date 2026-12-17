@@ -354,7 +354,7 @@ export function HPView({ ticker }: { ticker: string }) {
 // ======================= TRA =======================
 export function TRAView({ ticker }: { ticker: string }) {
   const { data: c, err } = useJSON<any>(corpPath(ticker))
-  const [per, setPer] = useState('5A')
+  const [per, setPer] = useUrlState('p', '5A', Q.oneOf(PERIODS.map(o => o.v)))
   const calc = useMemo(() => {
     if (!c?.raw_close?.length) return null
     const px: [string, number][] = c.raw_close, last = px[px.length - 1][0], from = periodStart(last, per)
