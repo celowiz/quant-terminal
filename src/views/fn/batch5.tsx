@@ -14,6 +14,7 @@ import { bs, impliedVol } from '@/lib/bsm.mjs'
 import { fcfOf, fcfLtm, wacc, dcf, perShare, impliedG1, sensitivity } from '@/lib/dcf.mjs'
 import { netCost, profile, greeks, preset, pnl, type Leg } from '@/lib/osa.mjs'
 import { smile, ivAt, surface } from '@/lib/ivs.mjs'
+import { useUrlState, Q } from '../../hooks/useUrlState'
 
 const L = (en: string, pt: string) => (lang() === 'pt' ? pt : en)
 const pct = (x: number | null | undefined, d = 1) => x == null || !isFinite(x) ? '—' : `${n(x * 100, d)}%`
@@ -56,10 +57,10 @@ export function DCFView({ ticker }: { ticker: string }) {
   const ok = hasData('DCF', ticker)
   const { data: d, err } = useJSON<any>(ok ? corpPath(ticker) : null)
   const { data: cv } = useJSON<any>(ok ? 'curves.json' : null)
-  const [bench, setBench] = useState(() => defaultBench(ticker))
+  const [bench, setBench] = useUrlState('vs', defaultBench(ticker), Q.text())
   const beta = useBeta(ticker, bench)
-  const [basis, setBasis] = useState<'ltm' | 'fy' | 'avg3'>('ltm')
-  const [ov, setOv] = useState<DcfOv>({})
+  const [basis, setBasis] = useUrlState<'ltm' | 'fy' | 'avg3'>('fcf', 'ltm', Q.oneOf(['ltm', 'fy', 'avg3']))
+  const [ov, setOv] = useUrlState<DcfOv>('ov', {}, Q.rec(['rf', 'beta', 'erp', 'kd', 'tax', 'g1', 'gT']) as Q.Codec<DcfOv>)
   if (!ok) return <FnScreen code="DCF" ticker={ticker}><NA ticker={ticker} what={L('company financial statements', 'demonstrações financeiras')} code="dcf" /></FnScreen>
   if (!d) return <FnScreen code="DCF" ticker={ticker}><Loading2 err={err} /></FnScreen>
   const f = d.fundamentals, br = isBR(ticker), cur = br ? 'R$' : 'US$'
