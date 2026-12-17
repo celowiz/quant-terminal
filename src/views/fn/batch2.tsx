@@ -144,12 +144,14 @@ function Num({ label, value, onChange, step = 0.01, w = 84 }: { label: string; v
 export function OVMEView({ ticker }: { ticker: string }) {
   const ok = hasData('OMON', ticker)
   const { data: d, err } = useJSON<any>(ok ? `options/${tickerKey(ticker)}.json` : null)
-  const [ei, setEi] = useState<number | null>(null), [code, setCode] = useState<string | null>(null)
-  const [ov, setOv] = useState<Record<string, number | boolean>>({})
+  // ?e=vencimento (data) &o=série &ov=parâmetros editados (S:30.5,K:31,...)
+  const [ed, setEd] = useUrlState('e', '', Q.text(/^[\w-]{1,20}$/)), [code, setCode] = useUrlState<string | null>('o', null, Q.opt(Q.text()))
+  const [ov, setOv] = useUrlState<Record<string, number | boolean>>('ov', {}, Q.rec(['call', 'S', 'K', 'days', 'r', 'q', 'vol', 'prem']))
   if (!ok) return <FnScreen code="OVME" ticker={ticker}><NA ticker={ticker} what={L('listed options', 'opções listadas')} code="ovme" /></FnScreen>
   if (!d) return <FnScreen code="OVME" ticker={ticker}><Loading2 err={err} /></FnScreen>
   const exps = d.expiries as any[]
-  const idx = ei ?? Math.max(0, exps.findIndex(e => e.bdays >= 15))
+  const ei = ed ? exps.findIndex(e => e.date === ed) : -1
+  const idx = ei >= 0 ? ei : Math.max(0, exps.findIndex(e => e.bdays >= 15))
   const e = exps[idx]
   const series = [...e.calls.map((o: any) => ({ ...o, call: true })), ...e.puts.map((o: any) => ({ ...o, call: false }))].sort((a, b) => a.strike - b.strike || +b.call - +a.call)
   const atm = series.filter(o => o.call).reduce((b: any, o: any) => !b || Math.abs(o.strike - d.spot) < Math.abs(b.strike - d.spot) ? o : b, null) || series[0]
@@ -176,7 +178,7 @@ export function OVMEView({ ticker }: { ticker: string }) {
     <FnScreen code="OVME" ticker={ticker} title={L('Option Valuation (Black-Scholes)', 'Calculadora de opções (Black-Scholes)')} source={<>{L('End-of-day options file', 'Arquivo de opções do fechamento')} ({dUS(d.date)}) · {L('model computed in your browser', 'modelo calculado no navegador')}</>} note={note}
       right={<><span>Spot <b style={{ color: C.amber }}>{n(d.spot)}</b></span><span style={{ color: C.muted }}>r {n(d.r_cont * 100, 2)}%</span></>}>
       <div className="flex flex-wrap items-center gap-2 pb-2 text-[11px]">
-        <Field label={L('Expiry', 'Vencimento')}><select value={idx} onChange={x => { setEi(+x.target.value); setCode(null); setOv({}) }} className={inputCls} style={inputStyle}>{exps.map((x, i) => <option key={x.date} value={i}>{dUS(x.date)} ({x.bdays} {L('bd', 'du')}) · {x.calls.length + x.puts.length}</option>)}</select></Field>
+        <Field label={L('Expiry', 'Vencimento')}><select value={idx} onChange={x => { setEd(String(exps[+x.target.value]?.date ?? '')); setCode(null); setOv({}) }} className={inputCls} style={inputStyle}>{exps.map((x, i) => <option key={x.date} value={i}>{dUS(x.date)} ({x.bdays} {L('bd', 'du')}) · {x.calls.length + x.puts.length}</option>)}</select></Field>
         <Field label={L('Series', 'Série')}><select value={opt.code} onChange={x => pick(x.target.value)} className={inputCls} style={inputStyle}>{series.map(o => <option key={o.code} value={o.code}>{o.code} · {o.call ? 'C' : 'P'} {n(o.strike)} · {L('last', 'últ.')} {n(o.last)}</option>)}</select></Field>
         <button onClick={() => setOv({})} className="border px-2 py-[1px]" style={{ borderColor: C.line, color: C.cyan }}>{L('Reset to market', 'Voltar ao mercado')}</button>
       </div>
