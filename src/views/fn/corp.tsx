@@ -213,9 +213,9 @@ export function OMONView({ ticker }: { ticker: string }) {
   const { data: d, err } = useJSON<any>(hasData('OMON', ticker) ? `options/${tickerKey(ticker)}.json` : null)
   const { rows: px } = usePrices(ticker)
   const desk = useDesktop()
-  const [ei, setEi] = useState<number | null>(null)
-  const [range, setRange] = useState(10)
-  const [side, setSide] = useState<'c' | 'p'>('c')
+  const [ed, setEd] = useUrlState('e', '', Q.text(/^[\w-]{1,20}$/))
+  const [range, setRange] = useUrlState('n', 10, Q.int(1, 200))
+  const [side, setSide] = useUrlState<'c' | 'p'>('sd', 'c', Q.oneOf(['c', 'p']))
   const title = L('Options chain — end of day', 'Grade de opções — fechamento')
   return <Guard code="OMON" ticker={ticker}>{!d ? <FnScreen code="OMON" ticker={ticker} title={title} ownTitle><Loading err={err} /></FnScreen> : (() => {
     const exps = (d.expiries || []) as any[]
