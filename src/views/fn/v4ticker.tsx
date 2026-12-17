@@ -292,7 +292,7 @@ export function RVView({ ticker }: { ticker: string }) {
   // EUA: screener próprio (SEC); setor/indústria do Yahoo como grupo de pares
   const us = !ticker.toUpperCase().endsWith('.SA') && !ticker.startsWith('^')
   const { data: s, err } = useJSON<any>(us ? 'screener_us.json' : 'screener.json')
-  const [cod, setCod] = useState(us ? ticker.toUpperCase() : short(ticker)), [metric, setMetric] = useState('pe'), [scope, setScope] = useState<'sub' | 'sec'>('sub')
+  const [cod, setCod] = useUrlState('cod', us ? ticker.toUpperCase() : short(ticker), Q.text()), [metric, setMetric] = useUrlState('k', 'pe', Q.text(/^\w{1,12}$/)), [scope, setScope] = useUrlState<'sub' | 'sec'>('sc', 'sub', Q.oneOf(['sub', 'sec']))
   const calc = useMemo(() => {
     if (!s) return null
     const me = (s.rows as any[]).find(r => r.cod === cod); if (!me) return null
