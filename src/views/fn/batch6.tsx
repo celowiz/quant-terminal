@@ -254,7 +254,7 @@ function MiniMonth({ y, m, hol, today }: { y: number; m: number; hol: Record<str
 }
 export function CDRView() {
   const { data: d, err } = useJSON<any>('cdr.json')
-  const [mk, setMk] = useState('all'), [cal, setCal] = useState('BVMF')
+  const [mk, setMk] = useUrlState('m', 'all', Q.text(/^[\w.^-]{1,12}$/)), [cal, setCal] = useUrlState('cal', 'BVMF', Q.oneOf(Object.keys(MKT)))
   const today = todaySP()
   const all = useMemo(() => {
     if (!d || d.unavailable) return [] as any[][]
