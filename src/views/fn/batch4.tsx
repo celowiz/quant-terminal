@@ -174,7 +174,7 @@ const SEGS: Record<string, [string, string]> = { S1: ['S1 · systemic (≥10% of
 const baselColor = (x: number | null) => x == null ? C.muted : x < 11.5 ? C.down : x >= 15 ? C.up : C.text
 export function BKSView() {
   const { data: d, err } = useJSON<any>('bks.json')
-  const [sort, setSort] = useState('assets'), [sel, setSel] = useState(''), [sg, setSg] = useState('all')
+  const [sort, setSort] = useUrlState('s', 'assets', Q.text(/^[\w.^-]{1,12}$/)), [sel, setSel] = useUrlState('sel', '', Q.text()), [sg, setSg] = useUrlState('g', 'all', Q.oneOf(['all', 'S1', 'S2', 'S3', 'S4']))
   const rows = useMemo(() => {
     if (!d) return []
     const r = (d.rows as any[]).filter(x => sg === 'all' || x.seg === sg)
