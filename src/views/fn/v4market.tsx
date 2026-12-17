@@ -472,7 +472,7 @@ export function GCView() {
 const FUNIT: Record<string, string> = { 'IPCA': '% p.a.', 'PIB Total': '% p.a.', 'Selic': '% p.a. (year-end)', 'Câmbio': 'R$/US$ (year-end)', 'IGP-M': '% p.a.', 'IPCA Administrados': '% p.a.', 'Conta corrente': 'US$ bn', 'Balança comercial': 'US$ bn', 'IDP': 'US$ bn', 'Dívida líquida do setor público': '% GDP', 'Resultado primário': '% GDP', 'Resultado nominal': '% GDP' }
 export function ECFCView() {
   const { data: f, err } = useJSON<any>('focus.json')
-  const [sel, setSel] = useState('IPCA')
+  const [sel, setSel] = useUrlState('sel', 'IPCA', Q.text())
   if (!f) return <FnScreen code="ECFC"><Loading err={err} /></FnScreen>
   const refs: string[] = f.refs.map(String), inds = Object.keys(f.indicators)
   const I = f.indicators[sel] || f.indicators[inds[0]]
