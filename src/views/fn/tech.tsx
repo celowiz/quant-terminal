@@ -81,10 +81,10 @@ export function MACDView({ ticker }: { ticker: string }) {
 
 // ---------------- RSI ----------------
 export function RSIView({ ticker }: { ticker: string }) {
-  const [period, setPeriod] = useState('1A')
+  const [period, setPeriod] = useUrlState('p', '1A', Q.oneOf(PERIODS.map(o => o.v)))
   const { rows, err } = usePrices(ticker, period)
-  const [n, setN] = useState(14)
-  const [ob, setOb] = useState(70); const [os, setOs] = useState(30)
+  const [n, setN] = useUrlState('n', 14, Q.int(2, 400))
+  const [ob, setOb] = useUrlState('ob', 70, Q.int(1, 100)); const [os, setOs] = useUrlState('os', 30, Q.int(0, 99))
   const calc = useMemo(() => {
     if (!rows?.length) return null
     const r = rsi(rows.map(x => x.close), n)
