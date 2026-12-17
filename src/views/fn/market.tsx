@@ -15,7 +15,7 @@ import { mean, std, maxDrawdown, regress } from '../../lib/quant'
 import { safeUrl, readStoredJSON, validPortfolio, validLocalAlerts } from '../../lib/safe.mjs'
 import { useLive, feedLive, sgsLive, focusLive, ptaxLive, liveFile, useWorldLive, watcherNext, type FeedItem } from '../../lib/liveFetch'
 import { mergeNews, mergeSgs, mergePoints, releaseNear, brt, applyQuote, quoteFresh, quotesBadge, type LiveInfo, type WQuote } from '../../lib/live.mjs'
-import { useUrlState, Q } from '../../hooks/useUrlState'
+import { useUrlState, readUrlParam, writeUrlParams, Q } from '../../hooks/useUrlState'
 
 const lastIdx = (a: (number | null)[]) => { let i = a.length - 1; while (i >= 0 && a[i] == null) i--; return i }
 const prevVal = (a: (number | null)[], i: number) => { let j = i - 1; while (j >= 0 && a[j] == null) j--; return j >= 0 ? a[j] : null }
@@ -665,10 +665,10 @@ export function PORTView() {
   const { data: u, err } = useJSON<any>('universe.json')
   const cdi = useJSON<any>('cdi.json')
   const [pos, setPos] = useState<{ cod: string; w: number }[]>(DEF_PORT)
-  const [urlPos] = useUrlState<{ cod: string; w: number }[] | null>('x', null, Q.opt(PORT_Q))
   const [add, setAdd] = useState('WEGE3'), [reb, setReb] = useUrlState<'d' | 'm' | 'n'>('r', 'm', Q.oneOf(['d', 'm', 'n']))
-  useEffect(() => { setPos(readStoredJSON(window.localStorage, 'qt_port', validPortfolio, DEF_PORT)) }, [])
-  useEffect(() => { try { localStorage.setItem('qt_port', JSON.stringify(pos)) } catch { } }, [pos])
+  // ?x= do link vence a carteira salva neste navegador
+  useEffect(() => { setPos(readUrlParam<{ cod: string; w: number }[] | null>('x', Q.opt(PORT_Q), null) ?? readStoredJSON(window.localStorage, 'qt_port', validPortfolio, DEF_PORT)) }, [])
+  useEffect(() => { try { localStorage.setItem('qt_port', JSON.stringify(pos)) } catch { } writeUrlParams({ x: Q.encodeParam(PORT_Q, pos, DEF_PORT) }) }, [pos])
   const calc = useMemo(() => {
     if (!u || !pos.length) return null
     const dates = u.dates as string[], tw = pos.reduce((s, p) => s + p.w, 0) || 1
