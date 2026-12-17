@@ -178,3 +178,11 @@ test('janela fixa: visão difere materialmente da janela analisada', () => {
   assert.equal(viewDiffers({ lo: 296, hi: 402 }, sub), false)       // sai pouco
   assert.equal(viewDiffers({ lo: 0, hi: 499 }, sub), true)         // afastou para o período inteiro
 })
+
+import { analyzeAuto } from './ewave.mjs'
+test('grau adaptativo: mantém o grau escolhido quando ele já dá contagem', () => {
+  const rows = synth([100, 120, 108, 140, 125, 150, 130], [40, 30, 50, 30, 40, 30])
+  const a = analyze(rows, 'normal'), b = analyzeAuto(rows, 'normal')
+  if (a?.best) { assert.equal(b.auto, null); assert.equal(b.best.score, a.best.score) }
+  else assert.ok(b === null || b.best === null || b.auto)
+})
