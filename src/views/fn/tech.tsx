@@ -160,7 +160,7 @@ export function SEAGView({ ticker }: { ticker: string }) {
 // ---------------- VOL ----------------
 export function VOLView({ ticker }: { ticker: string }) {
   const { rows, err } = usePrices(ticker)
-  const [period, setPeriod] = useState('2A')
+  const [period, setPeriod] = useUrlState('p', '2A', Q.oneOf(PERIODS.map(o => o.v)))
   const calc = useMemo(() => {
     if (!rows || rows.length < 300) return null
     const r = logret(rows.map(x => x.close)), t = rows.slice(1).map(x => x.time)
