@@ -13,6 +13,7 @@ import { smile, ivAt } from '@/lib/ivs.mjs'
 import { lang } from '@/lib/settings'
 import { tc } from '@/lib/themeRuntime'
 import * as M from '@/lib/fns7.mjs'
+import { useUrlState, Q } from '../../hooks/useUrlState'
 
 const L = (en: string, pt: string) => (lang() === 'pt' ? pt : en)
 const sgn = (v: any, d = 1) => v == null || !isFinite(+v) ? '—' : `${+v > 0 ? '+' : ''}${n(v, d)}`
@@ -74,7 +75,7 @@ function Hist({ x, marks, height = 260, fmt = (v: number) => n(v, 1) }: { x: num
 type Mkt = 'BR' | 'US' | 'EU'
 export function FWCVView() {
   const cdie = useJSON<any>('cdie.json'), crv = useJSON<any>('curves.json'), eu = useJSON<any>('eucv.json')
-  const [mk, setMk] = useState<Mkt>('BR')
+  const [mk, setMk] = useUrlState<Mkt>('m', 'BR', Q.oneOf<Mkt>(['BR', 'US', 'EU']))
   const data = useMemo(() => {
     if (mk === 'BR') {
       const d = cdie.data; if (!d?.contracts?.length) return null
