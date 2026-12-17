@@ -142,7 +142,6 @@ export function EWAVEView({ ticker }: { ticker: string }) {
   const [showSubs, setShowSubs] = useState(true)
   const [showAlt, setShowAlt] = useState(false)
   const { rows: all, err } = useBars(ticker, tf)
-  const sideH = useFitH(600, 200)
   const desk = useDesktop()
   const cache = useRef(new Map<string, AutoAnalysis>())
   type AutoAnalysis = (Analysis & { auto?: { sens: string; k: number } | null }) | null
@@ -434,7 +433,7 @@ export function EWAVEView({ ticker }: { ticker: string }) {
   const tfName = tf === 'd' ? L('daily', 'diário') : tf === 'w' ? L('weekly', 'semanal') : L('monthly', 'mensal')
   const smallBtn = 'px-2 py-[1px] text-[11px] border'
   return (
-    <FnScreen code="EWAVE" ticker={ticker} title={L('Elliott Wave', 'Ondas de Elliott')} ownTitle note={note}
+    <FnScreen code="EWAVE" ticker={ticker} title={L('Elliott Wave', 'Ondas de Elliott')} ownTitle note={note} deskWrap
       right={<>
         <Field label={L('Bars', 'Barras')}><Btns opts={[{ v: 'd', l: L('Daily', 'Diário') }, { v: 'w', l: L('Weekly', 'Semanal') }, { v: 'm', l: L('Monthly', 'Mensal') }]} value={tf} onChange={pickTf} /></Field>
         <Field label={L('Degree', 'Grau')}><Btns opts={[{ v: 'fine', l: L('Fine', 'Fino') }, { v: 'normal', l: L('Normal', 'Normal') }, { v: 'coarse', l: L('Large', 'Amplo') }]} value={sens} onChange={pickSens} /></Field>
@@ -474,12 +473,12 @@ export function EWAVEView({ ticker }: { ticker: string }) {
         </span>
       </div>
       <div className="grid gap-2 fn-grid" style={{ gridTemplateColumns: '1fr 300px' }}>
-        <FnChart panes={calc.panes} height={600} alwaysLegend rightMargin={desk ? 0.18 : 0.3} rightSlack={Math.round(calc.rows.length * 0.6)} overlay={calc.overlay} viewKey={[ticker, tf, period, viewNonce].join('|')} />
-        <div className="overflow-y-auto space-y-2 text-[12px]" style={{ maxHeight: sideH }} data-ew-side>
+        <FnChart panes={calc.panes} height={600} minFit={300} alwaysLegend rightMargin={desk ? 0.18 : 0.3} rightSlack={Math.round(calc.rows.length * 0.6)} overlay={calc.overlay} viewKey={[ticker, tf, period, viewNonce].join('|')} />
+        <EwSide>
           {b && <W35 b={b} div={calc.div} pp={calc.pp} />}
           <Panel title={L('Current count', 'Contagem atual')}>
             {!b ? <div className="px-2 py-2" data-ew-nocount-panel style={{ color: C.amber }}>{noCountMsg}</div> : (
-              <table className="w-full"><tbody>
+              <table className="w-full" data-ew-count><tbody>
                 {b.pts.map(p => <tr key={p.i + p.label} className="border-b" style={{ borderColor: C.line }}>
                   <td className="px-2" style={{ color: DEG_COLOR[0] }}>{waveText(p.label, 0) || L('start', 'início')}</td>
                   <td className="px-1" style={{ color: C.muted }}>{dt(p.i)}{p.prov ? ' *' : ''}</td>
@@ -522,10 +521,17 @@ export function EWAVEView({ ticker }: { ticker: string }) {
               {a?.minors.map((mn, i) => <div key={'m' + i} style={{ color: DEG_COLOR[2] }}>{L('Inside', 'Dentro de')} {waveText(mn.wave, 1)}: {mn.pts.filter(p => p.label !== '0').map(p => waveText(p.label, 2)).join(' ')}{mn.developing ? L(' (in progress)', ' (em curso)') : ''}</div>)}</div>
           </Panel>}
           <div className="px-1 text-[11px]" style={{ color: C.muted }}>{L('* pivot still forming. Subjective and educational; not a recommendation.', '* pivô ainda em formação. Subjetivo e educacional; não é recomendação.')}</div>
-        </div>
+        </EwSide>
       </div>
     </FnScreen>
   )
+}
+
+/** painel lateral: dentro do FitArea, então acompanha a escala do encaixe (antes o useFitH era chamado fora do
+ *  provedor e o painel ficava fixo em 600 px; em telas baixas o gráfico era esmagado até a escala mínima) */
+function EwSide({ children }: { children: React.ReactNode }) {
+  const sideH = useFitH(600, 300)
+  return <div className="overflow-y-auto space-y-2 text-[12px]" style={{ maxHeight: sideH }} data-ew-side>{children}</div>
 }
 
 /** destaque das ondas 3 e 5 (os impulsos principais): tamanho, razão à onda 1, alvos de Fibonacci e divergência no RSI */
@@ -548,7 +554,7 @@ function W35({ b, div, pp }: { b: Count; div: ReturnType<typeof rsiDivergence>; 
         <div className="px-2 py-1" style={{ color: div?.divergence ? DIV_COLOR : C.muted }} data-ew-div>
           RSI 14: {div ? <>{waveText('3', 0)} {nf(div.r3, 1)} → {waveText('5', 0)}{div.prov ? '*' : ''} {nf(div.r5, 1)} · {div.divergence ? L('divergence (price beyond wave 3, RSI below)', 'divergência (preço além da onda 3, RSI abaixo)') : L('no divergence', 'sem divergência')}</> : '—'}
         </div>
-        {pp && <div className="px-2 pb-1" style={{ color: C.muted }}>{L('Next expected', 'Próxima esperada')}: {waveText(pp.wave, 0)} ≈ {nf(pp.to.p)} ({nf(pp.ratio, 3)}×{pp.base.slice(1)}) · {L('time ≈ reference wave, approximate', 'tempo ≈ onda de referência, aproximado')}</div>}
+        {pp && <div className="px-2 pb-1" style={{ color: C.muted }} data-ew-next>{L('Next expected', 'Próxima esperada')}: {waveText(pp.wave, 0)} ≈ {nf(pp.to.p)} ({nf(pp.ratio, 3)}×{pp.base.slice(1)}) · {L('time ≈ reference wave, approximate', 'tempo ≈ onda de referência, aproximado')}</div>}
       </div>
     </Panel>
   )

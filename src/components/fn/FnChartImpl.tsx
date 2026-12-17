@@ -20,12 +20,13 @@ export type PaneDef = { stretch?: number; series: SeriesDef[] }
 
 const fmt = (d = 2, pct = false, loc = numLocale()) => ({ type: 'custom', minMove: 1 / 10 ** d, formatter: (v: number) => v.toLocaleString(loc, { minimumFractionDigits: d, maximumFractionDigits: d }) + (pct ? '%' : '') }) as any
 
-export default function FnChartImpl({ panes, height = 420, log = false, intraday = false, alwaysLegend, rightMargin, rightSlack, overlay, viewKey }: { panes: PaneDef[]; height?: number; log?: boolean; intraday?: boolean; alwaysLegend?: boolean
+export default function FnChartImpl({ panes, height = 420, log = false, intraday = false, alwaysLegend, rightMargin, rightSlack, overlay, viewKey, minFit = 120 }: { panes: PaneDef[]; height?: number; log?: boolean; intraday?: boolean; alwaysLegend?: boolean
   /** margem direita padrão como fração das barras visíveis (ex.: 0,18); sem valor = 3 barras */ rightMargin?: number
   /** barras extras à direita que o arrasto pode abrir */ rightSlack?: number
-  /** sobreposição desenhada sobre o gráfico (projeções na margem direita) */ overlay?: ChartOverlay; viewKey?: string }) {
+  /** sobreposição desenhada sobre o gráfico (projeções na margem direita) */ overlay?: ChartOverlay; viewKey?: string
+  /** altura mínima do gráfico no desktop com encaixe (padrão 120) */ minFit?: number }) {
   const ref = useRef<HTMLDivElement | null>(null)
-  const fitH = useFitH(height, 120)
+  const fitH = useFitH(height, minFit)
   const { active } = useFit()
   // mobile/tablet (<1024px): altura fixa — ~300px no painel de preço + ~110px por painel inferior (volume/indicador)
   const h = active ? fitH : Math.min(height, 300 + 110 * Math.max(0, panes.length - 1))
