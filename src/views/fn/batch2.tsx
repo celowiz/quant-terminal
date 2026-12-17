@@ -241,8 +241,8 @@ export function EVTSView({ ticker }: { ticker: string }) {
   const { data: d, err } = useJSON<any>(ok ? corpPath(ticker) : null)
   const { data: cal } = useJSON<any>('calendar.json')
   const { rows: px } = usePrices(ticker)
-  const [on, setOn] = useState<Record<string, boolean>>({ R: true, F: true, D: true, S: true, N: true })
-  const [rng, setRng] = useState('2Y')
+  const [on, setOn] = useUrlState<Record<string, boolean>>('k', { R: true, F: true, D: true, S: true, N: true }, Q.flags(['R', 'F', 'D', 'S', 'N']))
+  const [rng, setRng] = useUrlState('p', '2Y', Q.oneOf(['1Y', '2Y', '5Y', 'MAX']))
   const evs = useMemo(() => (d ? buildEvents(d, cal, ticker) : []), [d, cal, ticker])
   if (!ok) return <FnScreen code="EVTS" ticker={ticker}><NA ticker={ticker} what={L('corporate events', 'eventos corporativos')} code="evts" /></FnScreen>
   if (!d || !px) return <FnScreen code="EVTS" ticker={ticker}><Loading2 err={err} /></FnScreen>
