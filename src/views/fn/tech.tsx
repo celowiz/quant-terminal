@@ -120,8 +120,8 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 const doy = (iso: string) => { const d = new Date(iso + 'T12:00:00Z'); return Math.floor((d.getTime() - Date.UTC(d.getUTCFullYear(), 0, 1)) / 864e5) + 1 }
 export function SEAGView({ ticker }: { ticker: string }) {
   const { rows, err } = usePrices(ticker)
-  const [nY, setNY] = useState(5)
-  const [mode, setMode] = useState<'lines' | 'hla'>('lines')
+  const [nY, setNY] = useUrlState('y', 5, Q.numOf([3, 5, 10]))
+  const [mode, setMode] = useUrlState<'lines' | 'hla'>('m', 'lines', Q.oneOf(['lines', 'hla']))
   const calc = useMemo(() => {
     if (!rows?.length) return null
     const byY = new Map<number, Price[]>()
