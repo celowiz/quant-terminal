@@ -324,10 +324,31 @@ function useCompanyFix(rows: any[] | undefined) {
   }, [rows])
   return fix
 }
+/** filtros na URL: ?f=pe:15,dy:6,sector:Financeiro,q:banco (só os preenchidos) */
+const FLT_NUM = ['mcap', 'pe', 'pb', 'dy', 'roe', 'nd', 'liq'] as const
+const FLT_Q: Q.Codec<Flt> = {
+  dec: raw => {
+    const out: Flt = { ...F0 }
+    for (const p of raw.split(',')) {
+      const i = p.indexOf(':'); if (i < 1) return undefined
+      const k = p.slice(0, i), x = p.slice(i + 1)
+      if ((FLT_NUM as readonly string[]).includes(k)) { if (!/^-?\d{1,12}(\.\d{1,6})?$/.test(x)) return undefined; (out as any)[k] = +x }
+      else if (k === 'sector' || k === 'q') { if (!/^[^<>"]{1,60}$/.test(x)) return undefined; (out as any)[k] = x }
+      else return undefined
+    }
+    return out
+  },
+  enc: v => [...FLT_NUM.filter(k => v[k]).map(k => `${k}:${v[k]}`), ...(v.sector ? [`sector:${v.sector}`] : []), ...(v.q ? [`q:${v.q.replace(/,/g, ' ')}`] : [])].join(','),
+}
+/** ordenação: ?s=pe (crescente) ou ?s=-pe (decrescente) */
+const SORT_Q: Q.Codec<{ k: string; asc: boolean }> = {
+  dec: raw => { const m = /^(-?)(\w{1,16})$/.exec(raw); return m ? { k: m[2], asc: !m[1] } : undefined },
+  enc: v => (v.asc ? '' : '-') + v.k,
+}
 export function EQSView() {
   const { data: s, err } = useJSON<any>('screener.json')
-  const [f, setF] = useState<Flt>(F0)
-  const [sort, setSort] = useState<{ k: string; asc: boolean }>({ k: 'mcap', asc: false })
+  const [f, setF] = useUrlState<Flt>('f', F0, FLT_Q)
+  const [sort, setSort] = useUrlState<{ k: string; asc: boolean }>('s', { k: 'mcap', asc: false }, SORT_Q)
   const [drawer, setDrawer] = useState(false)
   const [more, setMore] = useState(false)
   const desk = useDesktop()
