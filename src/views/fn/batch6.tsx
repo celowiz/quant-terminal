@@ -9,6 +9,7 @@ import { C, MONO, useJSON, FnScreen, Panel, Grid, Btns, Field, KV, inputCls, inp
 import { n, pc, cl, dUS, bigE, Kpis, Loading2, Unavailable, weekday, todaySP, dayN } from './fn11util'
 import { lang } from '@/lib/settings'
 import { tc } from '@/lib/themeRuntime'
+import { useUrlState, Q } from '../../hooks/useUrlState'
 
 const L = (en: string, pt: string) => (lang() === 'pt' ? pt : en)
 const isoAgo = (iso: string, days: number) => new Date(Date.parse(iso.slice(0, 10) + 'T12:00:00Z') - days * 864e5).toISOString().slice(0, 10)
@@ -24,7 +25,7 @@ const wd = (iso: string) => { const w = weekday(iso); return lang() === 'pt' ? W
 const RRANGE: [string, number | null][] = [['1Y', 366], ['3Y', 3 * 366], ['10Y', 3660], ['MAX', null]]
 export function RESVView() {
   const { data: d, err } = useJSON<any>('resv.json')
-  const [rng, setRng] = useState('3Y')
+  const [rng, setRng] = useUrlState('p', '3Y', Q.oneOf(RRANGE.map(r => r[0])))
   const m = useMemo(() => {
     if (!d || d.unavailable) return null
     const mt = d.monthly.t as string[], mv = d.monthly.v as number[]
