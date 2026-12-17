@@ -288,8 +288,8 @@ export function BETAView({ ticker }: { ticker: string }) {
 
 // ---------------- GR ----------------
 export function GRView({ ticker }: { ticker: string }) {
-  const [other, setOther] = useState(ticker.startsWith('PETR4') ? 'VALE3.SA' : defaultBench(ticker))
-  const [period, setPeriod] = useState('2A')
+  const [other, setOther] = useUrlState('vs', ticker.startsWith('PETR4') ? 'VALE3.SA' : defaultBench(ticker), Q.text())
+  const [period, setPeriod] = useUrlState('p', '2A', Q.oneOf(PERIODS.map(o => o.v)))
   const { peers } = usePeers(ticker, 8)
   const a = usePrices(ticker), b = usePrices(other)
   const calc = useMemo(() => {
