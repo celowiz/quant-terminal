@@ -266,8 +266,8 @@ type MovLive = { generated_at: string; day: string; session: boolean; indices: R
 const STALE_MS = 12 * 60000
 
 export function MOVView() {
-  const [idx, setIdx] = useState('IBOV')
-  const [v, setV] = useState<View>({ group: 'none', merge: false, current: false })
+  const [idx, setIdx] = useUrlState('i', 'IBOV', Q.text(/^[\w.^-]{1,12}$/))
+  const [v, setV] = useUrlState<View>('v', VIEW0, VIEW_Q)
   const desk = useDesktop()
   const { data: raw, err } = useJSON<MovFile>(`mov/${idx}.json`)
   const o = raw && raw.index === idx ? raw : null
