@@ -9,6 +9,7 @@ import { n, pc, bps, cl, dUS, bigE, auto, Kpis, Loading2 } from './fn11util'
 import { lang } from '@/lib/settings'
 import { useLive, useCryptoTicker, cryptoProducts } from '@/lib/liveFetch'
 import type { LiveInfo } from '@/lib/live.mjs'
+import { useUrlState, Q } from '../../hooks/useUrlState'
 
 const L = (en: string, pt: string) => (lang() === 'pt' ? pt : en)
 const pts = (rows: any[], i = 1) => (rows || []).filter(r => r[i] != null).map(r => ({ time: r[0], value: r[i] }))
@@ -54,7 +55,7 @@ function XYChart({ series, height = 240, xLabel, yFmt = (v: number) => n(v, 1) }
 // ======================= BEIR =======================
 export function BEIRView() {
   const { data: d, err } = useJSON<any>('beir.json')
-  const [cmp, setCmp] = useState('1M'), [rng, setRng] = useState('1Y'), [ten, setTen] = useState('5Y'), [mode, setMode] = useState('bei')
+  const [cmp, setCmp] = useUrlState('c', '1M', Q.text(/^[\w.^-]{1,12}$/)), [rng, setRng] = useUrlState('p', '1Y', Q.text(/^[\w.^-]{1,12}$/)), [ten, setTen] = useUrlState('tn', '5Y', Q.text(/^[\w.^-]{1,12}$/)), [mode, setMode] = useUrlState('m', 'bei', Q.oneOf(['bei', 'dec']))
   if (!d) return <FnScreen code="BEIR" title="Breakeven Inflation (Brazil)"><Loading2 err={err} /></FnScreen>
   const TEN = Object.keys(d.tenors)
   const c = d.compare?.[cmp]
