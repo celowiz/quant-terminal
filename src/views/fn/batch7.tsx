@@ -146,10 +146,19 @@ export function FWCVView() {
 
 // ======================= VAR =======================
 const DEF_VAR: Pos[] = [{ cod: 'PETR4', w: 25 }, { cod: 'VALE3', w: 25 }, { cod: 'ITUB4', w: 25 }, { cod: 'B3SA3', w: 25 }]
+/** carteira na URL: ?x=PETR4:40,VALE3:30 (ativo:peso) */
+const POS: Q.Codec<Pos[]> = {
+  dec: raw => {
+    const out: Pos[] = []
+    for (const p of raw.split(',')) { const m = /^([\w.^-]{1,16}):(-?\d{1,6}(?:\.\d{1,4})?)$/.exec(p); if (!m) return undefined; out.push({ cod: m[1], w: +m[2] }) }
+    return out.length && out.length <= 30 ? out : undefined
+  },
+  enc: v => v.map(p => p.cod + ':' + (+(+p.w).toFixed(4))).join(','),
+}
 export function VARView() {
   const { data: u, err } = useJSON<any>('universe.json')
-  const [pos, setPos] = useState<Pos[]>(DEF_VAR)
-  const [conf, setConf] = useState('99'), [hz, setHz] = useState('1'), [win, setWin] = useState('2Y'), [amt, setAmt] = useState<number | null>(100000)
+  const [pos, setPos] = useUrlState<Pos[]>('x', DEF_VAR, POS)
+  const [conf, setConf] = useUrlState('c', '99', Q.oneOf(['95', '99'])), [hz, setHz] = useUrlState('h', '1', Q.oneOf(['1', '10'])), [win, setWin] = useUrlState('p', '2Y', Q.oneOf(['1Y', '2Y'])), [amt, setAmt] = useUrlState<number | null>('v', 100000, Q.opt(Q.num(0, 1e12)))
   const c = +conf / 100, h = +hz, V = amt ?? 0
   const calc = useMemo(() => {
     if (!u) return null
