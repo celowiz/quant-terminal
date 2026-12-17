@@ -8,6 +8,7 @@ import { C, MONO, useJSON, FnScreen, Panel, Grid, Btns, Field, KV, useFitH, useF
 import { HBars, downloadCSV, CsvBtn } from './v4util'
 import { n, pc, bigE, cl, dUS, dUSfull, mLab, Kpis, NumIn, Loading2, Unavailable } from './fn11util'
 import { lang } from '@/lib/settings'
+import { useUrlState, Q } from '../../hooks/useUrlState'
 
 // ======================= YAS =======================
 const yPT = () => lang() === 'pt'
@@ -50,8 +51,8 @@ function diAt(curve: [number, number][], du: number) {
 }
 export function YASView() {
   const { data: d, err } = useJSON<any>('yas.json')
-  const [typ, setTyp] = useState('All'), [id, setId] = useState<string | null>(null)
-  const [y, setY] = useState<number | null>(null), [face, setFace] = useState<number | null>(1000000)
+  const [typ, setTyp] = useUrlState('k', 'All', Q.text(/^[\w.^-]{1,16}$/)), [id, setId] = useUrlState<string | null>('id', null, Q.opt(Q.text()))
+  const [y, setY] = useUrlState<number | null>('y', null, Q.opt(Q.num(-100, 1000))), [face, setFace] = useUrlState<number | null>('fv', 1000000, Q.opt(Q.num(0, 1e13)))
   const [more, setMore] = useState(false)
   const desk = useDesktop()
   const title = yL('Bond yield & spread — Tesouro Direto', 'Taxa e spread — Tesouro Direto')
