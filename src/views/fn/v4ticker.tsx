@@ -48,13 +48,13 @@ const pairOf = (t: string) => ({ 'PETR4.SA': 'PETR3.SA', 'PETR3.SA': 'PETR4.SA',
 // ======================= COMP =======================
 export function COMPView({ ticker }: { ticker: string }) {
   // lista inicial: ativo + benchmark padrão do mercado + até 2 pares da mesma classe (quando carregam, se o usuário não mexeu)
-  const [list, setList] = useUrlState<string[]>('c', Array.from(new Set([ticker, defaultBench(ticker)])), Q.list(Q.text(), 6, 1))
+  const [list, setList, setListAuto] = useUrlState<string[]>('c', Array.from(new Set([ticker, defaultBench(ticker)])), Q.list(Q.text(), 6, 1))
   const [touched, setTouched] = useState(false)
   // link com ?c=: a lista do link vale (não completa com pares)
   useEffect(() => { try { if (new URLSearchParams(window.location.search).has('c')) setTouched(true) } catch { /* sem URL */ } }, [])
   const { peers: more, ready } = usePeers(ticker, 8)
   const peers = more.slice(0, 2)
-  useEffect(() => { if (ready && !touched && peers.length) setList(l => Array.from(new Set([...l, ...peers])).slice(0, 6)) }, [ready, touched, peers.join('|')]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (ready && !touched && peers.length) setListAuto(Array.from(new Set([...list, ...peers])).slice(0, 6)) }, [ready, touched, peers.join('|')]) // eslint-disable-line react-hooks/exhaustive-deps
   const [per, setPer] = useUrlState('p', '1A', Q.oneOf(PERIODS.map(o => o.v)))
   const m = useMulti(list, RECENT_PERIODS.has(per))
   const calc = useMemo(() => {
