@@ -154,7 +154,7 @@ export function ECOView() {
 const S_GMM = { title: 'Global Macro Movers', metric: 'Change', c: { name: 'Name', last: 'Last', chg: 'Chg', spark: '30D', date: 'Date' }, ms: [{ v: 'd1', l: '1D' }, { v: 'w1', l: '1W' }, { v: 'mtd', l: 'MTD' }, { v: 'ytd', l: 'YTD' }], sort: 'Sort', sorts: [{ v: 'def', l: 'Default' }, { v: 'abs', l: '|Move|' }], best: 'Top gainer', worst: 'Top loser' }
 export function GMMView() {
   const { data: d, err } = useJSON<any>('gmm.json')
-  const [m, setM] = useState<'d1' | 'w1' | 'mtd' | 'ytd'>('d1'), [srt, setSrt] = useState('def')
+  const [m, setM] = useUrlState<'d1' | 'w1' | 'mtd' | 'ytd'>('m', 'd1', Q.oneOf(['d1', 'w1', 'mtd', 'ytd'])), [srt, setSrt] = useUrlState('s', 'def', Q.text(/^[\w.^-]{1,12}$/))
   const S = S_GMM
   if (!d) return <FnScreen code="GMM" title={S.title}><Loading2 err={err} /></FnScreen>
   const fmtC = (t: any) => t[m] == null ? '—' : t.kind === 'bp' ? `${bps(t[m], 0)}bp` : pc(t[m], 2)
