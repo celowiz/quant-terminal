@@ -151,7 +151,7 @@ const CMP: [string, number][] = [['1W', 7], ['1M', 30], ['3M', 91], ['1Y', 365]]
 const HR: [string, number | null][] = [['1Y', 366], ['3Y', 3 * 366], ['MAX', null]]
 export function EUCVView() {
   const { data: d, err } = useJSON<any>('eucv.json')
-  const [cv, setCv] = useState('aaa'), [cmp, setCmp] = useState('1M'), [hr, setHr] = useState('3Y')
+  const [cv, setCv] = useUrlState('cv', 'aaa', Q.oneOf(['aaa', 'all'])), [cmp, setCmp] = useUrlState('c', '1M', Q.oneOf(CMP.map(c => c[0]))), [hr, setHr] = useUrlState('p', '3Y', Q.oneOf(HR.map(h => h[0])))
   if (!d || d.unavailable) return <FnScreen code="EUCV" title="Euro Area Yield Curve"><Loading2 err={err || (d?.unavailable ? 'unavailable' : null)} /></FnScreen>
   const dates = d.dates as string[], last = dates.length - 1
   const cdays = CMP.find(c => c[0] === cmp)![1]
