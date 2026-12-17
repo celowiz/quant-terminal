@@ -179,16 +179,29 @@ const PRESETS: [string, string, string][] = [
 ]
 const traded = (o: any) => o.trades > 0 && o.last > 0
 function atmIv(e: any, spot: number) { const s = smile(e, spot); const a = ivAt(s, 1); return a != null ? a / 100 : s.length ? s.reduce((x, p) => x + p.iv, 0) / s.length / 100 : null }
+/** ?l=tipo:lado:qtd:strike:vencimento,... (ex.: C:1:100:32:2027-01-15,C:-1:100:36:2027-01-15) */
+const LEGS: Q.Codec<Spec[] | null> = Q.opt({
+  dec: raw => {
+    const out: Spec[] = []
+    for (const p of raw.split(',')) {
+      const m = /^([CPS]):(-?1):(\d{1,7}):(\d{1,7}(?:\.\d{1,4})?):(\d{4}-\d{2}-\d{2})$/.exec(p)
+      if (!m) return undefined
+      out.push({ kind: m[1] as Spec['kind'], side: +m[2] as 1 | -1, qty: +m[3], K: +m[4], exp: m[5] })
+    }
+    return out.length && out.length <= 8 ? out : undefined
+  },
+  enc: v => v.map(l => [l.kind, l.side, l.qty, l.K, l.exp].join(':')).join(','),
+})
 export function OSAView({ ticker }: { ticker: string }) {
   const ok = hasData('OSA', ticker)
   const { data: d, err } = useJSON<any>(ok ? `options/${tickerKey(ticker)}.json` : null)
-  const [ei, setEi] = useState<number | null>(null), [pre, setPre] = useState('bull_call')
-  const [legs, setLegs] = useState<Spec[] | null>(null), [lot, setLot] = useState(100), [hd, setHd] = useState<number | null>(null)
+  const [ed, setEd] = useUrlState('e', '', Q.text(/^[\w-]{1,20}$/)), [pre, setPre] = useUrlState('st', 'bull_call', Q.text(/^\w{1,24}$/))
+  const [legs, setLegs] = useUrlState<Spec[] | null>('l', null, LEGS), [lot, setLot] = useUrlState('q', 100, Q.int(1, 1e7)), [hd, setHd] = useUrlState<number | null>('h', null, Q.opt(Q.int(0, 5000)))
   const exps = (d?.expiries || []) as any[]
   const defIdx = useMemo(() => { let b = 0, bn = -1; exps.forEach((e, i) => { const c = [...e.calls, ...e.puts].filter(traded).length; if (e.bdays >= 5 && c > bn) { b = i; bn = c } }); return b }, [exps])
   if (!ok) return <FnScreen code="OSA" ticker={ticker}><NA ticker={ticker} what={L('listed options', 'opções listadas')} code="osa" /></FnScreen>
   if (!d) return <FnScreen code="OSA" ticker={ticker}><Loading2 err={err} /></FnScreen>
-  const S = d.spot, r = d.r_cont, idx = ei ?? defIdx, e = exps[idx]
+  const S = d.spot, r = d.r_cont, ei = ed ? exps.findIndex(x => x.date === ed) : -1, idx = ei >= 0 ? ei : defIdx, e = exps[idx]
   const ks = (arr: any[]) => { const t = arr.filter(traded).map(o => o.strike); return (t.length >= 3 ? t : arr.map(o => o.strike)).sort((a, b) => a - b) }
   const specs: Spec[] = legs ?? preset(pre, S, ks(e.calls), ks(e.puts)).filter(l => l.K != null).map(l => ({ ...l, qty: lot, exp: e.date }))
   const expBy = (dt: string) => exps.find(x => x.date === dt) || e
@@ -217,7 +230,7 @@ export function OSAView({ ticker }: { ticker: string }) {
   return (
     <FnScreen code="OSA" ticker={ticker} source={<>{L('End-of-day options file', 'Arquivo de opções do fechamento')} ({dUS(d.date)}) · {L('model computed in your browser', 'modelo calculado no navegador')}</>} note={note}
       right={<><span>Spot <b style={{ color: C.amber }}>{n(S)}</b></span><span style={{ color: C.muted }}>r {n(r * 100, 2)}%</span>
-        <Field label={L('Expiry', 'Vencimento')}><select value={idx} onChange={x => { setEi(+x.target.value); setLegs(null); setHd(null) }} className={inputCls} style={inputStyle}>{exps.map((x, i) => <option key={x.date} value={i}>{dUS(x.date)} ({x.bdays} {L('bd', 'du')})</option>)}</select></Field>
+        <Field label={L('Expiry', 'Vencimento')}><select value={idx} onChange={x => { setEd(String(exps[+x.target.value]?.date ?? '')); setLegs(null); setHd(null) }} className={inputCls} style={inputStyle}>{exps.map((x, i) => <option key={x.date} value={i}>{dUS(x.date)} ({x.bdays} {L('bd', 'du')})</option>)}</select></Field>
         <Field label={L('Strategy', 'Estrutura')}><select data-osa-preset value={pre} onChange={x => { setPre(x.target.value); setLegs(null) }} className={inputCls} style={inputStyle}>{PRESETS.map(p => <option key={p[0]} value={p[0]}>{L(p[1], p[2])}</option>)}</select></Field>
         <Field label={L('Qty', 'Qtd.')}><NumIn value={lot} onChange={x => { if (x && x > 0) { setLot(x); setLegs(legs ? legs.map(l => ({ ...l, qty: x })) : null) } }} step={100} w={56} /></Field></>}>
       <Kpis items={[
