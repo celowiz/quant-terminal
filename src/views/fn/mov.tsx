@@ -9,6 +9,7 @@ import { brt, b3Open, type LiveInfo } from '@/lib/live.mjs'
 import { useLive, liveFile, b3QuoteLive, watcherNext } from '@/lib/liveFetch'
 import { rangeOf, aggregate, liveAggregate, mergeClasses, groupBy, breadth, turnover, cumulative, type MovFile, type MovRow, type MovAgg } from '@/lib/mov.mjs'
 import { downloadCSV, CsvBtn } from './v4util'
+import { useUrlState, Q } from '../../hooks/useUrlState'
 
 const L = (en: string, pt: string) => (lang() === 'pt' ? pt : en)
 // vírgula decimal e ponto de milhar só nesta tela em PT (o formatador global do site fica como está)
@@ -151,11 +152,19 @@ const NOTE = () => L(
 const PRESETS = ['1D', 'MTD', 'YTD', '1Y', 'CUSTOM']
 const presetLabel = (p: string) => (p === 'CUSTOM' ? L('Custom', 'Personalizado') : p === '1Y' ? L('1Y', '12M') : p === 'MTD' ? L('MTD', 'No mês') : p === 'YTD' ? L('YTD', 'No ano') : p)
 
+/** ?v=sec,mg,cur (agrupar por setor, juntar classes, só atuais); ausente = padrão */
+const VIEW_Q: Q.Codec<View> = {
+  dec: raw => { const f = Q.flags(['sec', 'mg', 'cur']).dec(raw); return f ? { group: f.sec ? 'sector' : 'none', merge: f.mg, current: f.cur } : undefined },
+  enc: v => Q.flags(['sec', 'mg', 'cur']).enc({ sec: v.group === 'sector', mg: v.merge, cur: v.current }),
+}
+const VIEW0: View = { group: 'none', merge: false, current: false }
 export function HMOVView() {
-  const [idx, setIdx] = useState('IBOV')
-  const [per, setPer] = useState('YTD')
-  const [cus, setCus] = useState<{ from: string; to: string }>({ from: '', to: '' })
-  const [v, setV] = useState<View>({ group: 'none', merge: false, current: false })
+  const [idx, setIdx] = useUrlState('i', 'IBOV', Q.text(/^[\w.^-]{1,12}$/))
+  const [per, setPer] = useUrlState('p', 'YTD', Q.oneOf(PRESETS))
+  const [cw, setCw] = useUrlState('w', null, Q.range)
+  const cus = useMemo(() => ({ from: cw?.a ?? '', to: cw?.b ?? '' }), [cw])
+  const setCus = (c: { from: string; to: string }) => setCw(c.from && c.to && c.from <= c.to ? { a: c.from, b: c.to } : c.from || c.to ? { a: c.from || c.to, b: c.to || c.from } : null)
+  const [v, setV] = useUrlState<View>('v', VIEW0, VIEW_Q)
   const desk = useDesktop()
   const { data: raw, err } = useJSON<MovFile>(`mov/${idx}.json`)
   const { data: pv } = useJSON<any>('mov/preview.json')
