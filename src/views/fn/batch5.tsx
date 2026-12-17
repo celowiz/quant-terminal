@@ -2,7 +2,7 @@
 /** P3-J3 – DCF (fluxo de caixa descontado educacional), OSA (montador de estratégias com opções) e IVS (smile/superfície de vol).
  *  Tudo calculado no navegador a partir de dados abertos já no pipeline: CVM DFP/ITR e SEC companyfacts (corp/), Tesouro Direto e FRED
  *  (curves.json), fechamentos (prices/) e B3 COTAHIST (options/). Premissas do usuário ficam em caixas âmbar e são rotuladas como premissas. */
-import React, { useMemo, useState } from 'react'
+import React, { useMemo } from 'react'
 import XYChart from '@/components/fn/XYChart'
 import { C, MONO, useJSON, FnScreen, Panel, Grid, Btns, Field, KV, NA, corpPath, hasData, defaultBench, benchLabel, benchChoices, isBR, short, isoMinus, inputCls, inputStyle } from '@/components/fn/kit'
 import { n, sn, pc, cl, dUS, bigE, Kpis, Loading2, NumIn, BarLine, Unavailable } from './fn11util'

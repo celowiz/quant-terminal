@@ -1,7 +1,7 @@
 'use client'
 /** P3-J1 – funções novas: COT (posições na CFTC) e 13F (carteiras de gestores dos EUA na SEC).
  *  Textos EN/PT por tela (L(en, pt)); dados só de fontes oficiais abertas, gerados por pipeline/build_fns2.py. */
-import React, { useMemo, useState } from 'react'
+import React, { useMemo } from 'react'
 import FnChart from '@/components/fn/FnChart'
 import { C, MONO, useJSON, FnScreen, Panel, Grid, Btns, Field, KV, useFitH, inputCls, inputStyle } from '@/components/fn/kit'
 import { n, sn, pc, cl, dUS, bigE, Kpis, Loading2 } from './fn11util'

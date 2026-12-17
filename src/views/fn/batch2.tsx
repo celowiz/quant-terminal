@@ -2,7 +2,7 @@
 import { tc } from '../../lib/themeRuntime'
 /** P2-H2 – funções novas: MEMB (carteira teórica do Ibovespa), OVME (calculadora Black-Scholes), EVTS (eventos sobre o gráfico).
  *  MEMB usa universe.json (B3 GetPortfolioDay + fechamentos); OVME roda no navegador com options/<t>.json; EVTS junta corp/<t>.json e calendar.json. */
-import React, { useMemo, useState } from 'react'
+import React, { useMemo } from 'react'
 import { bs, impliedVol } from '@/lib/bsm.mjs'
 import Link from 'next/link'
 import FnChart from '@/components/fn/FnChart'
