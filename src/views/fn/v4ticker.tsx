@@ -131,8 +131,8 @@ export function HSView({ ticker }: { ticker: string }) {
 // ======================= HRA =======================
 export function HRAView({ ticker }: { ticker: string }) {
   const { peers } = usePeers(ticker, 8)
-  const [bench, setBench] = useState(() => defaultBench(ticker))
-  const [freq, setFreq] = useState<'d' | 'w' | 'm'>('w'), [per, setPer] = useState('2A')
+  const [bench, setBench] = useUrlState('vs', defaultBench(ticker), Q.text())
+  const [freq, setFreq] = useUrlState<'d' | 'w' | 'm'>('b', 'w', Q.oneOf(['d', 'w', 'm'])), [per, setPer] = useUrlState('p', '2A', Q.text(/^\w{1,4}$/))
   const m = useMulti([ticker, bench])
   const calc = useMemo(() => {
     const A = m[ticker], B = m[bench]; if (!A?.length || !B?.length) return null
