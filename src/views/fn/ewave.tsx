@@ -473,7 +473,7 @@ export function EWAVEView({ ticker }: { ticker: string }) {
         </span>
       </div>
       <div className="grid gap-2 fn-grid" style={{ gridTemplateColumns: '1fr 300px' }}>
-        <FnChart panes={calc.panes} height={600} alwaysLegend rightMargin={desk ? 0.18 : 0.3} rightSlack={Math.round(calc.rows.length * 0.6)} overlay={calc.overlay} viewKey={[ticker, tf, period, viewNonce].join('|')} />
+        <FnChart panes={calc.panes} height={600} minFit={300} alwaysLegend rightMargin={desk ? 0.18 : 0.3} rightSlack={Math.round(calc.rows.length * 0.6)} overlay={calc.overlay} viewKey={[ticker, tf, period, viewNonce].join('|')} />
         <EwSide>
           {b && <W35 b={b} div={calc.div} pp={calc.pp} />}
           <Panel title={L('Current count', 'Contagem atual')}>
