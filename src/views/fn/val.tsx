@@ -10,6 +10,7 @@ import { tc } from '../../lib/themeRuntime'
 import { getJSON, href, tickerKey } from '../../lib/static'
 import { covers, FUNCTION_UNIVERSE } from '../../lib/activeTicker.mjs'
 import { sectorName, ebitdaOf, companyMcap, classOf, multiple, diverges, dedupePeers } from '../../lib/val.mjs'
+import { useUrlState, Q } from '../../hooks/useUrlState'
 
 const L = (en: string, pt: string) => (lang() === 'pt' ? pt : en)
 const loc = () => (lang() === 'pt' ? 'pt-BR' : numLocale())
@@ -112,7 +113,7 @@ function VALBody({ ticker }: { ticker: string }) {
   const { data: sc } = useJSON<any>(us ? 'screener_us.json' : 'screener.json')
   const [me, setMe] = useState<Corp | null>(null)
   const [peers, setPeers] = useState<Corp[]>([])
-  const [metric, setMetric] = useState<'pe' | 'pb' | 'dy'>('pe')
+  const [metric, setMetric] = useUrlState<'pe' | 'pb' | 'dy'>('k', 'pe', Q.oneOf(['pe', 'pb', 'dy']))
   const wide = useMedia('(min-width: 768px)')
   useEffect(() => { let ok = true; if (d) loadCorp(T, d).then(c => { if (ok) setMe(c) }); return () => { ok = false } }, [d, T])
   const tk = (r: any) => us ? String(r.cod) : `${r.cod}.SA`
