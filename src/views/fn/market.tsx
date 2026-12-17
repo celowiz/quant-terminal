@@ -652,11 +652,21 @@ export function ANBView() {
 // ---------------- CDIE ----------------
 // ---------------- PORT ----------------
 const DEF_PORT = [{ cod: 'PETR4', w: 25 }, { cod: 'VALE3', w: 25 }, { cod: 'ITUB4', w: 25 }, { cod: 'B3SA3', w: 25 }]
+/** carteira na URL: ?x=PETR4:25,VALE3:25 (ativo:peso) */
+const PORT_Q: Q.Codec<{ cod: string; w: number }[]> = {
+  dec: raw => {
+    const out: { cod: string; w: number }[] = []
+    for (const p of raw.split(',')) { const m = /^([\w.^-]{1,16}):(\d{1,6}(?:\.\d{1,4})?)$/.exec(p); if (!m) return undefined; out.push({ cod: m[1], w: +m[2] }) }
+    return out.length && out.length <= 30 ? out : undefined
+  },
+  enc: v => v.map(p => p.cod + ':' + (+(+p.w).toFixed(4))).join(','),
+}
 export function PORTView() {
   const { data: u, err } = useJSON<any>('universe.json')
   const cdi = useJSON<any>('cdi.json')
   const [pos, setPos] = useState<{ cod: string; w: number }[]>(DEF_PORT)
-  const [add, setAdd] = useState('WEGE3'), [reb, setReb] = useState<'d' | 'm' | 'n'>('m')
+  const [urlPos] = useUrlState<{ cod: string; w: number }[] | null>('x', null, Q.opt(PORT_Q))
+  const [add, setAdd] = useState('WEGE3'), [reb, setReb] = useUrlState<'d' | 'm' | 'n'>('r', 'm', Q.oneOf(['d', 'm', 'n']))
   useEffect(() => { setPos(readStoredJSON(window.localStorage, 'qt_port', validPortfolio, DEF_PORT)) }, [])
   useEffect(() => { try { localStorage.setItem('qt_port', JSON.stringify(pos)) } catch { } }, [pos])
   const calc = useMemo(() => {
