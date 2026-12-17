@@ -205,10 +205,10 @@ export function VOLView({ ticker }: { ticker: string }) {
 /** cabeçalho compacto da matriz: índices pelo nome (S&P 500, Ibovespa, DXY), ativos pelo ticker */
 const mHead = (c: string) => c === 'DX-Y.NYB' ? 'DXY' : c.startsWith('^') ? benchLabel(c) : short(c)
 export function BETAView({ ticker }: { ticker: string }) {
-  const [bench, setBench] = useState(() => defaultBench(ticker))
-  const [freq, setFreq] = useState<'w' | 'd'>('w')
-  const [yrs, setYrs] = useState(2)
-  const [tab, setTab] = useState(0)
+  const [bench, setBench] = useUrlState('vs', defaultBench(ticker), Q.text())
+  const [freq, setFreq] = useUrlState<'w' | 'd'>('b', 'w', Q.oneOf(['w', 'd']))
+  const [yrs, setYrs] = useUrlState('y', 2, Q.int(1, 20))
+  const [tab, setTab] = useUrlState('t', 0, Q.int(0, 1))
   const { rows, err } = usePrices(ticker)
   const b = usePrices(bench)
   const calc = useMemo(() => {
