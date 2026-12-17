@@ -7,6 +7,7 @@ import { lang } from '../../lib/settings'
 import { FnScreen, Btns, Loading, C, nf } from '../../components/fn/kit'
 import { usePrices } from './tech'
 import { monthly, weekly, dayOfWeek, NEAR0, type SStats, type SCell } from '../../lib/seasonality.mjs'
+import { useUrlState, Q } from '../../hooks/useUrlState'
 
 const L = (en: string, pt: string) => (lang() === 'pt' ? pt : en)
 const MONTHS = { en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], pt: ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'] }
@@ -130,9 +131,9 @@ function Legend({ scale, zero, totalScale, part, unit }: { scale: number; zero: 
 
 export function SEAHView({ ticker }: { ticker: string }) {
   const { rows, err } = usePrices(ticker)
-  const [tab, setTab] = useState(0)
-  const [half, setHalf] = useState<'H1' | 'H2' | 'ALL'>('H1')
-  const [incl, setIncl] = useState(false)
+  const [tab, setTab] = useUrlState('t', 0, Q.int(0, 2))
+  const [half, setHalf] = useUrlState<'H1' | 'H2' | 'ALL'>('h', 'H1', Q.oneOf(['H1', 'H2', 'ALL']))
+  const [incl, setIncl] = useUrlState('inc', false, Q.bool)
   const narrow = useMedia('(max-width: 390px)')
   const small = useMedia('(max-width: 767px)')
   const mid = useMedia('(max-width: 1023px)')
