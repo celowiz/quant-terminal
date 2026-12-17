@@ -324,7 +324,7 @@ export function RVView({ ticker }: { ticker: string }) {
 
 // ======================= HP =======================
 export function HPView({ ticker }: { ticker: string }) {
-  const [tf, setTf] = useState<'d' | 'w' | 'm'>('d'), [per, setPer] = useState('3M')
+  const [tf, setTf] = useUrlState<'d' | 'w' | 'm'>('b', 'd', Q.oneOf(['d', 'w', 'm'])), [per, setPer] = useUrlState('p', '3M', Q.oneOf(PERIODS.map(o => o.v)))
   const [rows, setRows] = useState<Price[] | null>(null), [err, setErr] = useState<string | null>(null)
   const recent = tf === 'd' && RECENT_PERIODS.has(per)   // 1M–1Y diário cabe no arquivo recente (~2 anos)
   useEffect(() => { setRows(null); getPrices(ticker, undefined, undefined, tf, recent).then(setRows).catch(e => setErr(String(e?.message || e))) }, [ticker, tf, recent])
