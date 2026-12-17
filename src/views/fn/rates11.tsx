@@ -113,7 +113,7 @@ const fomcNote = (m: any) => {
 }
 export function FOMCView() {
   const { data: d, err } = useJSON<any>('fomc.json'), w = useJSON<any>('wirp.json')
-  const [tab, setTab] = useState(0), [show, setShow] = useState<'up' | 'all' | 'past'>('up')
+  const [tab, setTab] = useUrlState('t', 0, Q.int(0, 3)), [show, setShow] = useUrlState<'up' | 'all' | 'past'>('sh', 'up', Q.oneOf(['up', 'all', 'past']))
   const [more, setMore] = useState(false)
   const desk = useDesktop()
   const today = todaySP()
