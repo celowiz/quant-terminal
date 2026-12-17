@@ -13,6 +13,7 @@ import { calName } from '@/lib/calNames.mjs'
 import { downloadCSV, CsvBtn, dayNum, fromDay, heat, HBars, VertexBars } from './v4util'
 import { useLive, b3QuoteLive, b3DayLive, useWorldLive } from '@/lib/liveFetch'
 import { b3FutOpen, dolCodes, futBadge, applyQuote, quoteFresh, quotesBadge, type LiveInfo, type WQuote } from '@/lib/live.mjs'
+import { useUrlState, Q } from '../../hooks/useUrlState'
 
 const bp = (v: any, d = 1) => v == null || !isFinite(+v) ? '—' : `${+v > 0 ? '+' : ''}${nf(v, d)}`
 const mLabel = (iso: string) => fmtMonth(iso)  // 'Sep 26' (EN) / 'set 26' (PT), igual ao resto do site
@@ -40,9 +41,9 @@ const cdieBig = (v: any, d = 1) => {
 export function CDIEView() {
   const { data: d, err } = useJSON<any>('cdie.json')
   const desk = useDesktop()
-  const [tab, setTab] = useState(0)
+  const [tab, setTab] = useUrlState('t', 0, Q.int(0, 2))
   const [more, setMore] = useState(false)
-  const [dots, setDots] = useState(true)
+  const [dots, setDots] = useUrlState('pt', true, Q.bool)
   const title = LL('CDI / Copom expectations implied by DI futures', 'Expectativas de CDI e Copom implícitas nos futuros de DI')
   const v = useMemo(() => {
     if (!d) return null
