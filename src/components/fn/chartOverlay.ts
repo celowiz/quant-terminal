@@ -97,7 +97,27 @@ export function marginOverlay(lastIndex: number, lines: MarginLine[], path: Marg
     ts.subscribeVisibleLogicalRangeChange(draw)
     ts.subscribeSizeChange(raf)
     const ro = new ResizeObserver(raf); ro.observe(el)
+    // escala de preço: a biblioteca não avisa quando ela muda (arrasto/roda no eixo de preço, autoescala, escala
+    // logarítmica, duplo clique que redefine). Um laço leve por quadro compara as coordenadas de alguns preços de
+    // referência e redesenha só quando alguma mudou, então as linhas ficam presas aos seus níveis.
+    let loop = 0, sig = ''
+    const probe = () => {
+      try {
+        const h = chart.panes()[0]?.getHeight() ?? 0
+        const ys = lines.map(l => main.priceToCoordinate(l.price))
+        if (path) ys.push(main.priceToCoordinate(path.from.p), main.priceToCoordinate(path.to.p))
+        // dois preços fixos detectam mudança de escala mesmo sem níveis
+        const d0 = (main.data() as any[])
+        const ref = d0.length ? (d0[d0.length - 1].close ?? d0[d0.length - 1].value) : null
+        if (ref != null) ys.push(main.priceToCoordinate(ref), main.priceToCoordinate(ref * 1.01))
+        return h + '|' + ys.map(y => (y == null ? 'n' : Math.round(y * 100) / 100)).join(',') + '|' + ts.width()
+      } catch { return '' }
+    }
+    sig = probe()
+    const tick = () => { const s = probe(); if (s !== sig) { sig = s; draw() } loop = requestAnimationFrame(tick) }
+    loop = requestAnimationFrame(tick)
     return () => {
+      cancelAnimationFrame(loop)
       try { ts.unsubscribeVisibleLogicalRangeChange(draw); ts.unsubscribeSizeChange(raf) } catch { /* removido */ }
       ro.disconnect(); svg.remove()
     }
