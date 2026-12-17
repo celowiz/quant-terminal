@@ -230,7 +230,7 @@ const DEF_FR: Pos[] = ['PETR4', 'VALE3', 'ITUB4', 'WEGE3', 'ABEV3', 'SBSP3'].map
 export function FRNTView() {
   const { data: u, err } = useJSON<any>('universe.json')
   const cdi = useJSON<any>('cdi.json')
-  const [pos, setPos] = useState<Pos[]>(DEF_FR), [win, setWin] = useState('2Y'), [pick, setPick] = useState('ms')
+  const [pos, setPos] = useUrlState<Pos[]>('x', DEF_FR, POS), [win, setWin] = useUrlState('p', '2Y', Q.oneOf(['1Y', '2Y', '3Y'])), [pick, setPick] = useUrlState('k', 'ms', Q.oneOf(['ms', 'mv', 'eq']))
   const calc = useMemo(() => {
     if (!u) return null
     const R = M.alignedReturns(u.dates, pos.map(p => u.close[p.cod] || []), RANGE_D[win])
