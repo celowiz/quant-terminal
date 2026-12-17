@@ -220,7 +220,8 @@ export function OMONView({ ticker }: { ticker: string }) {
   return <Guard code="OMON" ticker={ticker}>{!d ? <FnScreen code="OMON" ticker={ticker} title={title} ownTitle><Loading err={err} /></FnScreen> : (() => {
     const exps = (d.expiries || []) as any[]
     if (!exps.length) return <FnScreen code="OMON" ticker={ticker} title={title} ownTitle><div data-omon-empty="" className="text-[12px] p-2" style={{ color: C.muted }}>{L('No traded option series at the latest close.', 'Nenhuma série de opção negociada no último fechamento.')}</div></FnScreen>
-    const idx = ei ?? Math.max(0, exps.reduce((b: number, e: any, i: number) => (e.calls.length + e.puts.length) > (exps[b].calls.length + exps[b].puts.length) ? i : b, 0))
+    const ei = ed ? exps.findIndex((e: any) => e.date === ed) : -1
+    const idx = ei >= 0 ? ei : Math.max(0, exps.reduce((b: number, e: any, i: number) => (e.calls.length + e.puts.length) > (exps[b].calls.length + exps[b].puts.length) ? i : b, 0))
     const e = exps[idx]
     const strikes = Array.from(new Set([...e.calls, ...e.puts].map((o: any) => o.strike))).sort((a, b) => a - b)
     const atm = strikes.reduce((b, s) => Math.abs(s - d.spot) < Math.abs(b - d.spot) ? s : b, strikes[0])
@@ -250,7 +251,7 @@ export function OMONView({ ticker }: { ticker: string }) {
         right={<><span>{L('Spot', 'À vista')} <b style={{ color: C.amber }}>{nf(d.spot)}</b> <span style={{ color: clr(chg) }}>{pf(chg)}</span></span><span style={{ color: C.muted }}>{dBR(d.date)} · r {nf(d.r_cont * 100, 2)}%</span><Field label={L('Strikes ±', 'Strikes ±')}><Btns opts={[5, 10, 20]} value={range} onChange={setRange} /></Field></>}
         note={L('End-of-day snapshot (not real time). Bid/Ask = best quotes at the close; — = no quote. Shaded rows = in the money. Highlighted row = strike closest to spot. Expiries with few series are weeklies. IV and greeks: Black-Scholes (European), CDI as the rate, business days/252.',
           'Fotografia do fechamento (não é tempo real). Compra/Venda = melhores ofertas no fechamento; — = sem oferta. Linhas sombreadas = dentro do dinheiro. Linha destacada = strike mais próximo do preço à vista. Vencimentos com poucas séries são semanais. VI e gregas: Black-Scholes (europeia), CDI como juro, dias úteis/252.')}>
-        <div className="flex gap-0 pb-2 overflow-x-auto fn-strip" data-omon-exps="">{exps.map((x, i) => <button key={x.date} onClick={() => setEi(i)} className="shrink-0 whitespace-nowrap px-2 py-[2px] text-[11px] border" style={{ borderColor: C.line, background: i === idx ? C.amber : 'transparent', color: i === idx ? tc('#000') : C.amber }}>{dBR(x.date)} ({x.bdays}{L('bd', 'du')}) [{x.calls.length + x.puts.length}]</button>)}</div>
+        <div className="flex gap-0 pb-2 overflow-x-auto fn-strip" data-omon-exps="">{exps.map((x, i) => <button key={x.date} onClick={() => setEd(String(x.date))} className="shrink-0 whitespace-nowrap px-2 py-[2px] text-[11px] border" style={{ borderColor: C.line, background: i === idx ? C.amber : 'transparent', color: i === idx ? tc('#000') : C.amber }}>{dBR(x.date)} ({x.bdays}{L('bd', 'du')}) [{x.calls.length + x.puts.length}]</button>)}</div>
         <div className="flex flex-wrap gap-x-6 gap-y-1 text-[12px] pb-1"><span>{L('Expiry', 'Vencimento')} <b style={{ color: C.amber }}>{dBRfull(e.date)}</b></span><span>{L('Calls volume', 'Volume calls')} R$ {big(cv)}</span><span>{L('Puts volume', 'Volume puts')} R$ {big(pv)}</span><span>{L('Put/Call (vol.)', 'Put/Call (vol.)')} {nf(pv / (cv || 1), 2)}</span></div>
         {!desk && <div className="flex items-center gap-2 pb-1 text-[12px]" data-omon-side="">
           <Btns opts={[{ v: 'c', l: 'Calls' }, { v: 'p', l: 'Puts' }]} value={side} onChange={setSide} />
