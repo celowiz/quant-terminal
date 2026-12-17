@@ -102,7 +102,7 @@ function Wbar({ w, max }: { w: number; max: number }) {
 }
 export function F13View() {
   const { data: d, err } = useJSON<any>('13f.json')
-  const [mi, setMi] = useState('Berkshire Hathaway'), [mode, setMode] = useState('hold')
+  const [mi, setMi] = useUrlState('g', 'Berkshire Hathaway', Q.text()), [mode, setMode] = useUrlState('m', 'hold', Q.oneOf(['hold', 'cons']))
   const posH = useFitH(276, 140)
   if (!d) return <FnScreen code="13F" title="13F Manager Holdings"><Loading2 err={err} /></FnScreen>
   const MS = d.managers as any[]
