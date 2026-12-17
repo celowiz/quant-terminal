@@ -108,7 +108,7 @@ const FCATS: [string, string, string][] = [['fixed', 'Fixed income', 'Renda fixa
 const short = (s: string) => s.replace(/FUNDO DE INVESTIMENTO( FINANCEIRO)?/g, 'FI').replace(/EM COTAS DE (FUNDOS DE INVESTIMENTO|FIF)/g, 'IC').replace(/RESPONSABILIDADE LIMITADA|RESP(\.)? LIMITADA|RESP LTDA/g, 'RL').replace(/\s+/g, ' ').trim()
 export function FNDSView() {
   const { data: d, err } = useJSON<any>('fnds.json')
-  const [cat, setCat] = useState('fixed'), [sort, setSort] = useState('pl'), [sel, setSel] = useState('')
+  const [cat, setCat] = useUrlState('c', 'fixed', Q.text(/^[\w.^-]{1,12}$/)), [sort, setSort] = useUrlState('s', 'pl', Q.text(/^[\w.^-]{1,12}$/)), [sel, setSel] = useUrlState('sel', '', Q.text())
   const rows = useMemo(() => {
     if (!d) return []
     const r = (d.cats[cat] || []) as any[]
