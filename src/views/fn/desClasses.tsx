@@ -8,6 +8,7 @@ import { href, tickerKey, tickerMeta, type TickerMeta } from '../../lib/static'
 import { L, fyEnd, isoDate } from './desLabels'
 import { lang } from '../../lib/settings'
 import { safeSite } from '../../lib/safe.mjs'
+import { useUrlState, Q } from '../../hooks/useUrlState'
 
 const pt = () => lang() === 'pt'
 const D = (v?: string | null) => v ? isoDate(v) : '—'
@@ -66,7 +67,7 @@ export function DESClassView({ ticker }: { ticker: string }) {
 
 // ---------------- FII ----------------
 function FII({ d, ticker }: { d: any; ticker: string }) {
-  const [tab, setTab] = useState(0)
+  const [tab, setTab] = useUrlState('t', 0, Q.int(0, 3))
   const { rows } = usePrices(ticker)
   const last = rows && rows.length ? rows[rows.length - 1].close : null
   const pnav = last != null && d.nav ? last / d.nav : null
@@ -115,7 +116,7 @@ function FII({ d, ticker }: { d: any; ticker: string }) {
 
 // ---------------- ETF B3 ----------------
 function ETFBR({ d, ticker }: { d: any; ticker: string }) {
-  const [tab, setTab] = useState(0)
+  const [tab, setTab] = useUrlState('t', 0, Q.int(0, 3))
   const note = L(`Net assets as of the date shown. Benchmark index and management fee are shown as — because they are not available for this class.`,
     `Patrimônio líquido na data indicada. Índice de referência e taxa de administração aparecem como — porque não estão disponíveis para esta classe.`)
   return (
@@ -153,7 +154,7 @@ function secRows(u: any): [string, React.ReactNode, string?][] {
 
 // ---------------- BDR ----------------
 function BDR({ d, ticker }: { d: any; ticker: string }) {
-  const [tab, setTab] = useState(0)
+  const [tab, setTab] = useUrlState('t', 0, Q.int(0, 3))
   const u = d.underlying
   const divs: any[] = d.divs || []
   const d12 = divs.filter(x => x.ex && x.ex >= isoMinus(new Date().toISOString().slice(0, 10), 0, 0, 1)).reduce((a, x) => a + (x.rate || 0), 0)
