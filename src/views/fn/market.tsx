@@ -529,7 +529,7 @@ const watcherNews = async (): Promise<FeedItem[] | null> => {
 }
 export function NEWSView() {
   const { data: d, err } = useJSON<any>('news.json')
-  const [src, setSrc] = useState('All'); const [q, setQ] = useState('')
+  const [src, setSrc] = useUrlState('src', 'All', Q.text()); const [q, setQ] = useUrlState('q', '', Q.text(/^[^<>"]{1,80}$/))
   const desk = useDesktop()
   // manchetes novas dos feeds abertos a cada 3 minutos com a aba visível
   const lv = useLive(newsLive, () => 180000, [])
