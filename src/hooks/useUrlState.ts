@@ -32,7 +32,7 @@ export function readUrlParam<T>(key: string, codec: Codec<T>, def: T): T {
  * (o setter) gravam na URL; valores iguais ao padrão são omitidos para manter o link curto.
  * O HTML estático usa sempre o padrão; o valor da URL entra antes da primeira pintura (layout effect).
  */
-export function useUrlState<T>(key: string, def: T, codec: Codec<T>, opts?: { store?: string }): [T, (v: T | ((p: T) => T)) => void] {
+export function useUrlState<T>(key: string, def: T, codec: Codec<T>, opts?: { store?: string }): [T, (v: T | ((p: T) => T)) => void, (v: T) => void] {
   const [v, setV] = useState<T>(def)
   const ref = useRef(v)
   ref.current = v
@@ -62,5 +62,7 @@ export function useUrlState<T>(key: string, def: T, codec: Codec<T>, opts?: { st
     writeUrlParams({ [key]: encodeParam(codec, next, defRef.current) })
     if (store) { try { window.localStorage.setItem(store, codec.enc(next)) } catch { /* modo privado */ } }
   }, [key, store])
-  return [v, set]
+  /** muda só o estado, sem gravar na URL (valores derivados automaticamente, ex.: completar com pares) */
+  const setSilent = useCallback((x: T) => { ref.current = x; setV(x) }, [])
+  return [v, set, setSilent]
 }
