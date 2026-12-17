@@ -579,8 +579,8 @@ export function ECSTView() {
 const CNAME: Record<string, string> = { USD: 'US dollar', BRL: 'Brazilian real', EUR: 'Euro', GBP: 'British pound', JPY: 'Japanese yen', CHF: 'Swiss franc', CAD: 'Canadian dollar', AUD: 'Australian dollar', CNY: 'Chinese yuan', MXN: 'Mexican peso', ARS: 'Argentine peso', CLP: 'Chilean peso', INR: 'Indian rupee', NZD: 'New Zealand dollar', SEK: 'Swedish krona', NOK: 'Norwegian krone', DKK: 'Danish krone', PLN: 'Zloty', ZAR: 'Rand', TRY: 'Turkish lira', KRW: 'Won', HKD: 'Hong Kong dollar', SGD: 'Singapore dollar', COP: 'Colombian peso', PEN: 'Peruvian sol', IDR: 'Indonesian rupiah', ILS: 'Shekel' }
 export function WCRSView() {
   const { data: d, err } = useJSON<any>('fx.json')
-  const [base, setBase] = useState<'USD' | 'BRL'>('USD')
-  const [per, setPer] = useState('1M')
+  const [base, setBase] = useUrlState<'USD' | 'BRL'>('c', 'USD', Q.oneOf(['USD', 'BRL']))
+  const [per, setPer] = useUrlState('p', '1M', Q.text(/^[\w.^=-]{1,6}$/))
   const T = useMemo(() => {
     if (!d) return null
     const dates: string[] = d.dates, L = dates.length - 1
