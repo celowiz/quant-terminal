@@ -115,7 +115,7 @@ function MoverTable({ rows, chg, desk, more, open, setOpen, kind }: { rows: MovR
 }
 
 function Movers({ agg, desk, v, tag, chart }: { agg: MovAgg; desk: boolean; v: View; tag: string; chart?: React.ReactNode }) {
-  const [tab, setTab] = useState<'lead' | 'lag'>('lead')
+  const [tab, setTab] = useUrlState<'lead' | 'lag'>('ld', 'lead', Q.oneOf(['lead', 'lag']))
   const [more, setMore] = useState(false)
   const [open, setOpen] = useState<Set<string>>(new Set())
   const s = useMemo(() => shape(agg.rows, v), [agg, v])
