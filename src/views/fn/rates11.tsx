@@ -378,7 +378,7 @@ const FreqBadge = ({ f }: { f: string }) => (
 const wbFreq = (c: any) => (Object.values(c.tenors as any).some((x: any) => x.freq === 'D') ? 'D' : 'M')
 export function WBView() {
   const { data: d, err } = useJSON<any>('wb.json')
-  const [ten, setTen] = useState('10Y'), [reg, setReg] = useState('All'), [sel, setSel] = useState('US')
+  const [ten, setTen] = useUrlState('tn', '10Y', Q.text(/^[\w.^=-]{1,6}$/)), [reg, setReg] = useUrlState('r', 'All', Q.text()), [sel, setSel] = useUrlState('sel', 'US', Q.text(/^[\w.^=-]{1,12}$/))
   const S = wbS()
   // países sem o prazo escolhido (ex.: só 10 anos) ficam na lista com "—", depois dos que têm dado
   const rows = useMemo(() => !d ? [] : (d.countries as any[]).filter(c => reg === 'All' || c.region === reg)
