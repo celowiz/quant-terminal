@@ -93,9 +93,9 @@ export function COMPView({ ticker }: { ticker: string }) {
 // ======================= HS =======================
 export function HSView({ ticker }: { ticker: string }) {
   const { peers } = usePeers(ticker, 8)
-  const [other, setOther] = useState(pairOf(ticker))
-  const [mode, setMode] = useState<'ratio' | 'spread'>('ratio')
-  const [yrs, setYrs] = useState('2A')
+  const [other, setOther] = useUrlState('vs', pairOf(ticker), Q.text())
+  const [mode, setMode] = useUrlState<'ratio' | 'spread'>('m', 'ratio', Q.oneOf(['ratio', 'spread']))
+  const [yrs, setYrs] = useUrlState('p', '2A', Q.text(/^\w{1,4}$/))
   const m = useMulti([ticker, other])
   const calc = useMemo(() => {
     const A = m[ticker], B = m[other]; if (!A?.length || !B?.length) return null
