@@ -417,9 +417,9 @@ function nearestKey(keys: string[], target: string) { let best: string | null = 
 export function GCView() {
   const { data: g, err } = useJSON<any>('curves.json')
   const di = useJSON<any>('cdie.json')
-  const [tab, setTab] = useState(0)
-  const [cmp, setCmp] = useState<string[]>(['w1', 'm1'])
-  const [td, setTd] = useState<'pre' | 'ipca'>('pre')
+  const [tab, setTab] = useUrlState('t', 0, Q.int(0, 2))
+  const [cmp, setCmp] = useUrlState<string[]>('c', ['w1', 'm1'], Q.list(Q.text(/^\w{1,6}$/), 8))
+  const [td, setTd] = useUrlState<'pre' | 'ipca'>('td', 'pre', Q.oneOf(['pre', 'ipca']))
   const LBL: Record<string, string> = { now: 'Current', w1: '1 week', m1: '1 month', m3: '3 months', y1: '1 year' }
   const COLS: Record<string, string> = { now: C.amber, w1: C.white, m1: C.cyan, m3: C.purple, y1: tc('#888') }
   const curves = useMemo(() => {
