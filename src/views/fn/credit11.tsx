@@ -194,7 +194,7 @@ const S_DRSK = {
 const ddColor = (v: number | null) => v == null ? C.text : v < 1.5 ? C.down : v < 3 ? C.yellow : C.up
 export function DRSKView() {
   const { data: d, err } = useJSON<any>('drsk.json')
-  const [sec, setSec] = useState('All'), [cod, setCod] = useState<string | null>(null)
+  const [sec, setSec] = useUrlState('sec', 'All', Q.text()), [cod, setCod] = useUrlState<string | null>('cod', null, Q.opt(Q.text()))
   const S = S_DRSK
   if (!d) return <FnScreen code="DRSK" title={S.title}><Loading2 err={err} /></FnScreen>
   if (!d.rows?.length) return <FnScreen code="DRSK" title={S.title} source={d.source}><Unavailable what="Distance-to-default" note={d.note} /></FnScreen>
