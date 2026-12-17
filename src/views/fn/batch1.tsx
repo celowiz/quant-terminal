@@ -274,7 +274,7 @@ const fngColor = (v: number) => v <= 25 ? C.down : v <= 45 ? tc('#FF8A65') : v <
 const FNG_PT: Record<string, string> = { 'Extreme Fear': 'Medo extremo', Fear: 'Medo', Neutral: 'Neutro', Greed: 'Ganância', 'Extreme Greed': 'Ganância extrema' }
 export function CRYPView() {
   const { data: d, err } = useJSON<any>('cryp.json')
-  const [rng, setRng] = useState('1Y'), [sort, setSort] = useState('mcap')
+  const [rng, setRng] = useUrlState('p', '1Y', Q.oneOf(['3M', '1Y', '3Y', 'MAX'])), [sort, setSort] = useUrlState('s', 'mcap', Q.oneOf(['mcap', 'ch24', 'ch7d', 'ch30d']))
   // preço e variação 24h ao vivo (websocket público) para as moedas negociadas contra o dólar; o resto vem do retrato diário
   const prods = useLive(d ? cryptoProducts : null, () => null, [!!d])
   const want = useMemo(() => (!d || !prods.data ? [] : (d.coins as any[]).map(c => `${String(c.sym).toUpperCase()}-USD`).filter(p => prods.data!.has(p))), [d, prods.data])
