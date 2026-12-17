@@ -478,7 +478,7 @@ export function EWAVEView({ ticker }: { ticker: string }) {
           {b && <W35 b={b} div={calc.div} pp={calc.pp} />}
           <Panel title={L('Current count', 'Contagem atual')}>
             {!b ? <div className="px-2 py-2" data-ew-nocount-panel style={{ color: C.amber }}>{noCountMsg}</div> : (
-              <table className="w-full"><tbody>
+              <table className="w-full" data-ew-count><tbody>
                 {b.pts.map(p => <tr key={p.i + p.label} className="border-b" style={{ borderColor: C.line }}>
                   <td className="px-2" style={{ color: DEG_COLOR[0] }}>{waveText(p.label, 0) || L('start', 'início')}</td>
                   <td className="px-1" style={{ color: C.muted }}>{dt(p.i)}{p.prov ? ' *' : ''}</td>
@@ -554,7 +554,7 @@ function W35({ b, div, pp }: { b: Count; div: ReturnType<typeof rsiDivergence>; 
         <div className="px-2 py-1" style={{ color: div?.divergence ? DIV_COLOR : C.muted }} data-ew-div>
           RSI 14: {div ? <>{waveText('3', 0)} {nf(div.r3, 1)} → {waveText('5', 0)}{div.prov ? '*' : ''} {nf(div.r5, 1)} · {div.divergence ? L('divergence (price beyond wave 3, RSI below)', 'divergência (preço além da onda 3, RSI abaixo)') : L('no divergence', 'sem divergência')}</> : '—'}
         </div>
-        {pp && <div className="px-2 pb-1" style={{ color: C.muted }}>{L('Next expected', 'Próxima esperada')}: {waveText(pp.wave, 0)} ≈ {nf(pp.to.p)} ({nf(pp.ratio, 3)}×{pp.base.slice(1)}) · {L('time ≈ reference wave, approximate', 'tempo ≈ onda de referência, aproximado')}</div>}
+        {pp && <div className="px-2 pb-1" style={{ color: C.muted }} data-ew-next>{L('Next expected', 'Próxima esperada')}: {waveText(pp.wave, 0)} ≈ {nf(pp.to.p)} ({nf(pp.ratio, 3)}×{pp.base.slice(1)}) · {L('time ≈ reference wave, approximate', 'tempo ≈ onda de referência, aproximado')}</div>}
       </div>
     </Panel>
   )
