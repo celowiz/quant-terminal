@@ -90,7 +90,7 @@ const AREA_EN: Record<string, string> = { CHN: 'China', KOR: 'South Korea', RUS:
 const GROUPS = new Set(['WEOWORLD', 'ADVEC', 'OEMDC', 'EURO'])
 export function WEOView() {
   const { data: d, err } = useJSON<any>('weo.json')
-  const [ind, setInd] = useState('NGDP_RPCH'), [sel, setSel] = useState('BRA'), [sort, setSort] = useState('area')
+  const [ind, setInd] = useUrlState('i', 'NGDP_RPCH', Q.text(/^[\w.^-]{1,24}$/)), [sel, setSel] = useUrlState('sel', 'BRA', Q.text(/^[\w.^-]{1,12}$/)), [sort, setSort] = useUrlState('s', 'area', Q.oneOf(['area', 'cur', 'next']))
   const areaName = (a: string) => lang() === 'pt' ? (AREA_PT[a] || a) : (AREA_EN[a] || d?.labels?.[a] || a)
   const years: number[] = d?.years || []
   const show = years.filter(y => d && y >= d.first_proj - 4)
