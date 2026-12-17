@@ -1,6 +1,6 @@
 'use client'
 import { tc } from '../../lib/themeRuntime'
-import React, { useMemo, useState } from 'react'
+import React, { useMemo } from 'react'
 import { FitBox, useDesktop, NewsCards, FnScreen, Panel, Grid, Btns, Field, KV, Loading, NA, C, nf, pf, big, dBR, dBRfull, clr, short, useJSON, corpPath, hasData, isEquity, isoMinus } from '../../components/fn/kit'
 import FnChart, { type PaneDef } from '../../components/fn/FnChart'
 import { usePrices } from './tech'

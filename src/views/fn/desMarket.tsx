@@ -1,7 +1,7 @@
 'use client'
 // DES de índices, moedas, commodities e cripto: cadastro do tickers.json + estatísticas da série diária (lib/marketStats).
 // Campo sem dado → "—"; nenhum texto descritivo é gerado.
-import React, { useMemo, useState } from 'react'
+import React, { useMemo } from 'react'
 import { FnScreen, Panel, Grid, KV, Loading, C, nf, pf, big, dBR, clr, short, useJSON, isoMinus } from '../../components/fn/kit'
 import FnChart from '../../components/fn/FnChart'
 import { usePrices } from './tech'

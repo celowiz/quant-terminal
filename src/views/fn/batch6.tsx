@@ -2,7 +2,7 @@
 /** P4 – funções novas com dados abertos: RESV (reservas internacionais), WEO (projeções econômicas mundiais),
  *  EUCV (curva soberana da área do euro), CDR (feriados das bolsas) e INSD (negociações de administradores).
  *  Textos EN/PT por tela (L(en, pt)); dados gerados por pipeline/build_fns4.py — "—" quando a fonte falha. */
-import React, { useMemo, useState } from 'react'
+import React, { useMemo } from 'react'
 import FnChart from '@/components/fn/FnChart'
 import XYChart from '@/components/fn/XYChart'
 import { C, MONO, useJSON, FnScreen, Panel, Grid, Btns, Field, KV, inputCls, inputStyle } from '@/components/fn/kit'

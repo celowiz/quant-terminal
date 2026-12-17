@@ -1,7 +1,7 @@
 'use client'
 /** P3-J2 – funções novas: FIIM (monitor de FIIs), FNDS (ranking de fundos) e BKS (painel de bancos).
  *  Textos EN/PT por tela (L(en, pt)); dados só de fontes oficiais abertas (CVM, B3, BCB), gerados por pipeline/build_fns3.py. */
-import React, { useMemo, useState } from 'react'
+import React, { useMemo } from 'react'
 import FnChart from '@/components/fn/FnChart'
 import { C, MONO, useJSON, FnScreen, Panel, Grid, Btns, Field, KV, inputCls, inputStyle } from '@/components/fn/kit'
 import { n, pc, cl, dUS, bigE, Kpis, Loading2 } from './fn11util'
