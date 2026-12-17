@@ -615,7 +615,7 @@ export function WCRSView() {
 export function GLCOView() {
   const { data: f, err } = useJSON<any>('futures.json')
   const wl = useWorldLive()
-  const [sel, setSel] = useState('CL=F')
+  const [sel, setSel] = useUrlState('sel', 'CL=F', Q.text(/^[\w.^=-]{1,16}$/))
   if (!f) return <FnScreen code="GLCO"><Loading err={err} /></FnScreen>
   const now = Date.now(), used: WQuote[] = []
   const rows = (f.rows as any[]).map((r0, i, a) => {
