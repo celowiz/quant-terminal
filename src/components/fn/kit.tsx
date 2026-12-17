@@ -154,7 +154,7 @@ export function FitArea({ children, className = '' }: { children: React.ReactNod
 }
 
 // ---------- layout ----------
-export function FnScreen({ code, ticker, title, ownTitle, tabs, tab, setTab, right, children, source, note, asOf, fill, wrap, live }: {
+export function FnScreen({ code, ticker, title, ownTitle, tabs, tab, setTab, right, children, source, note, asOf, fill, wrap, deskWrap, live }: {
   code: string; ticker?: string; title?: string; /** título já curado EN/PT: vale também em PT */ ownTitle?: boolean; tabs?: string[]; tab?: number; setTab?: (i: number) => void
   right?: React.ReactNode; children: React.ReactNode; source?: React.ReactNode; note?: React.ReactNode
   /** data de referência da tela quando não é a do último arquivo carregado (ex.: trimestre do balanço) */
@@ -163,6 +163,8 @@ export function FnScreen({ code, ticker, title, ownTitle, tabs, tab, setTab, rig
   fill?: boolean
   /** mobile: controles quebram em linhas em vez de rolar de lado (telas com muitos controles, ex.: HS) */
   wrap?: boolean
+  /** desktop estreito (1024–1199px): controles do topo quebram em linhas em vez de serem cortados (ex.: EWAVE) */
+  deskWrap?: boolean
   /** selo ao vivo (atraso / horário da última atualização); null = só o retrato diário */
   live?: LiveInfo | null
 }) {
@@ -180,7 +182,7 @@ export function FnScreen({ code, ticker, title, ownTitle, tabs, tab, setTab, rig
         <span className="px-2 py-1 text-[13px] font-bold max-lg:shrink-0" style={{ color: C.amber }}>{code}</span>
         <span className="px-2 py-1 text-[13px] max-lg:flex-1 max-lg:min-w-0 max-lg:truncate" style={{ color: C.text }} title={desc}>{desc}</span>
         <AsOfChip asOf={asOf} />
-        <div className={`ml-auto flex items-center gap-2 pr-2 text-[12px] fn-strip max-lg:ml-0 max-lg:w-full max-lg:pl-2 max-lg:py-1 max-lg:border-t max-lg:border-[#2a2a2a] ${wrap ? 'max-lg:flex-wrap max-lg:gap-y-1' : 'max-lg:overflow-x-auto max-lg:whitespace-nowrap max-lg:[&>*]:shrink-0'} ${right ? '' : 'max-lg:hidden'}`}>{right}</div>
+        <div className={`ml-auto flex items-center gap-2 pr-2 text-[12px] fn-strip max-lg:ml-0 max-lg:w-full max-lg:pl-2 max-lg:py-1 max-lg:border-t max-lg:border-[#2a2a2a] ${wrap ? 'max-lg:flex-wrap max-lg:gap-y-1' : 'max-lg:overflow-x-auto max-lg:whitespace-nowrap max-lg:[&>*]:shrink-0'} ${right ? '' : 'max-lg:hidden'} ${deskWrap ? 'fn-deskwrap' : ''}`}>{right}</div>
         {live && <LiveBadge info={live} />}
       </div>
       {tabs && tabs.length > 0 && (

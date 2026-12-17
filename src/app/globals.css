@@ -266,3 +266,8 @@ html[data-embed] body > footer { display: none !important; }
   /* telas que anulam o pt-6 do <main> com -mt-6 (GP/GPC) não podem subir para baixo do cabeçalho */
   html[data-embed] main > [class*="sm:-mt-6"] { margin-top: -6px !important; }
 }
+
+/* desktop estreito (1024–1199px): controles do topo da EWAVE quebram em linhas (5A/10A/Máx não ficam cortados) */
+@media (min-width: 1024px) and (max-width: 1199px) {
+  .fn-deskwrap { flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; padding-top: 4px; padding-bottom: 4px; min-width: 0; }
+}

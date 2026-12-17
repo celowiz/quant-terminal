@@ -433,7 +433,7 @@ export function EWAVEView({ ticker }: { ticker: string }) {
   const tfName = tf === 'd' ? L('daily', 'diário') : tf === 'w' ? L('weekly', 'semanal') : L('monthly', 'mensal')
   const smallBtn = 'px-2 py-[1px] text-[11px] border'
   return (
-    <FnScreen code="EWAVE" ticker={ticker} title={L('Elliott Wave', 'Ondas de Elliott')} ownTitle note={note}
+    <FnScreen code="EWAVE" ticker={ticker} title={L('Elliott Wave', 'Ondas de Elliott')} ownTitle note={note} deskWrap
       right={<>
         <Field label={L('Bars', 'Barras')}><Btns opts={[{ v: 'd', l: L('Daily', 'Diário') }, { v: 'w', l: L('Weekly', 'Semanal') }, { v: 'm', l: L('Monthly', 'Mensal') }]} value={tf} onChange={pickTf} /></Field>
         <Field label={L('Degree', 'Grau')}><Btns opts={[{ v: 'fine', l: L('Fine', 'Fino') }, { v: 'normal', l: L('Normal', 'Normal') }, { v: 'coarse', l: L('Large', 'Amplo') }]} value={sens} onChange={pickSens} /></Field>
