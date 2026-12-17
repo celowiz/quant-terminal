@@ -6,6 +6,7 @@ import FnChart from '@/components/fn/FnChart'
 import { C, MONO, useJSON, FnScreen, Panel, Grid, Btns, Field, KV, inputCls, inputStyle } from '@/components/fn/kit'
 import { n, pc, cl, dUS, bigE, Kpis, Loading2 } from './fn11util'
 import { lang } from '@/lib/settings'
+import { useUrlState, Q } from '../../hooks/useUrlState'
 const holdF = (x: any) => x == null ? '—' : x >= 1000 ? bigE(x, 1) : n(x, 0)
 const cnpjF = (c: any) => { const d = String(c || '').replace(/\D/g, '').padStart(14, '0'); return c ? `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}` : '—' }
 
@@ -29,7 +30,7 @@ const SEG_EN: Record<string, string> = { 'Multicategoria': 'Multi-category', 'Ou
 const seg = (s: string | null) => !s ? '—' : lang() === 'pt' ? s : (SEG_EN[s] || s)
 export function FIIMView() {
   const { data: d, err } = useJSON<any>('fiim.json')
-  const [sg, setSg] = useState('all'), [sort, setSort] = useState('pl'), [sel, setSel] = useState('')
+  const [sg, setSg] = useUrlState('g', 'all', Q.text()), [sort, setSort] = useUrlState('s', 'pl', Q.text(/^[\w.^-]{1,12}$/)), [sel, setSel] = useUrlState('sel', '', Q.text())
   const segs = useMemo(() => {
     if (!d) return [] as string[]
     const c: Record<string, number> = {}
