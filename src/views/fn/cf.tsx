@@ -8,6 +8,7 @@ import { FnScreen, Loading, C, MONO, dBRfull, short, useJSON, corpPath, inputCls
 import { href } from '../../lib/static'
 import { covers, FUNCTION_UNIVERSE } from '../../lib/activeTicker.mjs'
 import { safeUrl } from '../../lib/safe.mjs'
+import { useUrlState, Q } from '../../hooks/useUrlState'
 import {
   matches, collapseVersions, groupOf, isKey, categoryCounts, groupCounts, dateRange, sortFilings, showType, showRef, gloss,
   GROUPS, type Filing, type FilingRow, type Group,
@@ -94,10 +95,10 @@ function CFBody({ ticker }: { ticker: string }) {
   const { data: d, err } = useJSON<any>(corpPath(ticker))
   const wide = useMedia('(min-width: 768px)')
   const mid = !useMedia('(min-width: 1024px)')
-  const [group, setGroup] = useState<Group | 'all'>('all')
-  const [cat, setCat] = useState<string>('')
-  const [q, setQ] = useState('')
-  const [sort, setSort] = useState<'date' | 'cat'>('date')
+  const [group, setGroup] = useUrlState<Group | 'all'>('g', 'all', Q.oneOf<Group | 'all'>(['all', ...GROUPS]))
+  const [cat, setCat] = useUrlState<string>('c', '', Q.text(/^[^<>"]{1,80}$/))
+  const [q, setQ] = useUrlState('q', '', Q.text(/^[^<>"]{1,80}$/))
+  const [sort, setSort] = useUrlState<'date' | 'cat'>('s', 'date', Q.oneOf(['date', 'cat']))
   const [open, setOpen] = useState<Record<string, boolean>>({})
   const scRef = useRef<HTMLDivElement | null>(null)
   const [moreBelow, setMoreBelow] = useState(false)
