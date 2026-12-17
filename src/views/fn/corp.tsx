@@ -11,6 +11,7 @@ import { DESMarket, marketMeta } from './desMarket'
 import { MARKET_CLASSES } from '../../lib/activeTicker.mjs'
 import { safeUrl } from '../../lib/safe.mjs'
 import { t } from '../../lib/i18n'
+import { useUrlState, Q } from '../../hooks/useUrlState'
 
 const SRC_CVM = 'CVM Open Data (DFP/ITR, FCA, IPE) + Yahoo Finance (profile, raw price, distributions). Scripts: tools/pipeline/build_corp.py.'
 const SRC_SEC = 'SEC EDGAR (XBRL companyfacts, submissions) + Yahoo Finance (profile, raw price, distributions). Script: pipeline/build_sec.py.'
@@ -60,7 +61,7 @@ export function DESView({ ticker }: { ticker: string }) {
 function DESCorp({ ticker }: { ticker: string }) {
   const { data: d, err } = useCorp(ticker)
   const { rows } = usePrices(ticker)
-  const [tab, setTab] = useState(0)
+  const [tab, setTab] = useUrlState('t', 0, Q.int(0, 2))
   const v = useMemo(() => d ? valuation(d) : null, [d])
   return <Guard code="DES" ticker={ticker}>{!d || !v ? <FnScreen code="DES" ticker={ticker}><Loading err={err} /></FnScreen> : (() => {
     const p = d.profile || {}, cad = d.cad || {}

@@ -10,6 +10,7 @@ import { TICKERS } from '../../lib/universe'
 import { marketStats } from '../../lib/marketStats.mjs'
 import type { TickerMeta } from '../../lib/static'
 import { safeUrl } from '../../lib/safe.mjs'
+import { useUrlState, Q } from '../../hooks/useUrlState'
 
 const CLASS: Record<string, [string, string]> = {
   index: ['Index', 'Índice'], fx: ['Currency pair', 'Par de moedas'], commodity: ['Commodity', 'Commodity'], crypto: ['Crypto asset', 'Criptoativo'],
@@ -31,7 +32,7 @@ export const marketMeta = (ticker: string) => TICKERS.find(t => t.ticker.toUpper
 export function DESMarket({ ticker }: { ticker: string }) {
   const m = marketMeta(ticker)!
   const { rows, err } = usePrices(ticker)
-  const [tab, setTab] = useState(0)
+  const [tab, setTab] = useUrlState('t', 0, Q.int(0, 3))
   const crypto = m.class === 'crypto'
   const s = useMemo(() => rows ? marketStats(rows, crypto ? 365 : 252) : null, [rows, crypto])
   const tabs = [L('1 year', '1 ano'), L('5 years', '5 anos'), L('Full history', 'Histórico completo')]
