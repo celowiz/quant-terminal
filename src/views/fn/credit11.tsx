@@ -1,14 +1,14 @@
 'use client'
 import { tc } from '../../lib/themeRuntime'
 /** YAS (calculadora de títulos públicos), DRSK (distância ao default de Merton), ECTR (comércio exterior Comex Stat). Strings em inglês por tela. */
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useRef, useEffect, useMemo, useState } from 'react'
 import { en } from '@/lib/enText'
 import FnChart from '@/components/fn/FnChart'
 import { C, MONO, useJSON, FnScreen, Panel, Grid, Btns, Field, KV, useFitH, useFit, useDesktop } from '@/components/fn/kit'
 import { HBars, downloadCSV, CsvBtn } from './v4util'
 import { n, pc, bigE, cl, dUS, dUSfull, mLab, Kpis, NumIn, Loading2, Unavailable } from './fn11util'
 import { lang } from '@/lib/settings'
-import { useUrlState, Q } from '../../hooks/useUrlState'
+import { useUrlState, writeUrlParams, Q } from '../../hooks/useUrlState'
 
 // ======================= YAS =======================
 const yPT = () => lang() === 'pt'
@@ -52,13 +52,15 @@ function diAt(curve: [number, number][], du: number) {
 export function YASView() {
   const { data: d, err } = useJSON<any>('yas.json')
   const [typ, setTyp] = useUrlState('k', 'All', Q.text(/^[\w.^-]{1,16}$/)), [id, setId] = useUrlState<string | null>('id', null, Q.opt(Q.text()))
-  const [y, setY] = useUrlState<number | null>('y', null, Q.opt(Q.num(-100, 1000))), [face, setFace] = useUrlState<number | null>('fv', 1000000, Q.opt(Q.num(0, 1e13)))
+  const [y, setY, setYAuto] = useUrlState<number | null>('y', null, Q.opt(Q.num(-100, 1000))), [face, setFace] = useUrlState<number | null>('fv', 1000000, Q.opt(Q.num(0, 1e13)))
   const [more, setMore] = useState(false)
   const desk = useDesktop()
   const title = yL('Bond yield & spread — Tesouro Direto', 'Taxa e spread — Tesouro Direto')
   const bonds: Bond[] = d?.bonds || []
   const b = bonds.find(x => x.id === id) || bonds.find(x => x.bond === 'NTN-F') || bonds[0]
-  useEffect(() => { if (b) setY(b.rate) }, [b?.id])
+  // título novo → taxa do título (padrão, fora do link); no 1º título, a taxa do link (?y=) vale
+  const yLink = useRef(typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('y'))
+  useEffect(() => { if (!b) return; if (yLink.current) { yLink.current = false; return } setYAuto(b.rate); writeUrlParams({ y: null }) }, [b?.id])
   const r = useMemo(() => {
     if (!b || y == null) return null
     const f = b.flows, P = pv(f, y), t = (du: number) => du / 252, yy = 1 + y / 100
