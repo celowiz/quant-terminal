@@ -6,6 +6,7 @@ import FnChart from '@/components/fn/FnChart'
 import { C, MONO, useJSON, FnScreen, Panel, Grid, Btns, Field, KV, useFitH, inputCls, inputStyle } from '@/components/fn/kit'
 import { n, sn, pc, cl, dUS, bigE, Kpis, Loading2 } from './fn11util'
 import { lang } from '@/lib/settings'
+import { useUrlState, Q } from '../../hooks/useUrlState'
 
 const L = (en: string, pt: string) => (lang() === 'pt' ? pt : en)
 const isoAgo = (iso: string, days: number) => new Date(Date.parse(iso.slice(0, 10) + 'T12:00:00Z') - days * 864e5).toISOString().slice(0, 10)
@@ -24,7 +25,7 @@ function IdxBar({ v }: { v: number | null }) {
 }
 export function COTView() {
   const { data: d, err } = useJSON<any>('cot.json')
-  const [grp, setGrp] = useState('all'), [sel, setSel] = useState('CL'), [rng, setRng] = useState('3Y'), [sort, setSort] = useState('grp')
+  const [grp, setGrp] = useUrlState('g', 'all', Q.text(/^[\w.^-]{1,12}$/)), [sel, setSel] = useUrlState('sel', 'CL', Q.text(/^[\w.^-]{1,12}$/)), [rng, setRng] = useUrlState('p', '3Y', Q.oneOf(['1Y', '3Y', 'MAX'])), [sort, setSort] = useUrlState('s', 'grp', Q.oneOf(['grp', 'idx', 'chg']))
   const rows = useMemo(() => {
     if (!d) return []
     const r = (d.markets as any[]).filter(m => grp === 'all' || m.group === grp)
