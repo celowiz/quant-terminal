@@ -15,6 +15,7 @@ import { mean, std, maxDrawdown, regress } from '../../lib/quant'
 import { safeUrl, readStoredJSON, validPortfolio, validLocalAlerts } from '../../lib/safe.mjs'
 import { useLive, feedLive, sgsLive, focusLive, ptaxLive, liveFile, useWorldLive, watcherNext, type FeedItem } from '../../lib/liveFetch'
 import { mergeNews, mergeSgs, mergePoints, releaseNear, brt, applyQuote, quoteFresh, quotesBadge, type LiveInfo, type WQuote } from '../../lib/live.mjs'
+import { useUrlState, Q } from '../../hooks/useUrlState'
 
 const lastIdx = (a: (number | null)[]) => { let i = a.length - 1; while (i >= 0 && a[i] == null) i--; return i }
 const prevVal = (a: (number | null)[], i: number) => { let j = i - 1; while (j >= 0 && a[j] == null) j--; return j >= 0 ? a[j] : null }
@@ -23,7 +24,7 @@ const prevVal = (a: (number | null)[], i: number) => { let j = i - 1; while (j >
 export function WEIView() {
   const { data: d, err } = useJSON<any>('world.json')
   const wl = useWorldLive()
-  const [sel, setSel] = useState<any>(null)
+  const [sel, setSel] = useUrlState<any>('sel', null, Q.opt(Q.text()))
   if (!d) return <FnScreen code="WEI"><Loading err={err} /></FnScreen>
   const now = Date.now()
   const used: WQuote[] = []
