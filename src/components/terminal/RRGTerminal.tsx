@@ -112,7 +112,7 @@ export default function RRGTerminal() {
     const selDef = selOf(mkt, uni).join(','), cur = sel.join(',')
     writeUrlParams({ m: mkt === 'us' ? 'us' : null, u: mkt === 'us' && uni === 'stk' ? 'stocks' : null, b: bench === mktBench(mkt) ? null : bench,
       s: cur === selDef ? null : cur || null, r: lbR === 10 ? null : String(lbR), mo: lbM === 10 ? null : String(lbM), sma: ema ? null : '1',
-      tl: tail === 12 ? null : String(tail), e: playing || !endOff ? null : String(endOff), h: hidden.size ? [...hidden].join(',') : null })
+      tl: tail === 12 ? null : String(tail), e: playing || !endOff ? null : String(endOff), h: hidden.size ? Array.from(hidden).join(',') : null })
   }, [urlReady, mkt, uni, bench, sel, lbR, lbM, ema, tail, endOff, playing, hidden])
 
   useEffect(() => { getJSON<TickersFile>('tickers.json').then(f => { setAvailable(f.tickers.map(t => t.key)); setK2t(Object.fromEntries(f.tickers.map(t => [t.key, t.ticker]))) }) }, [])
