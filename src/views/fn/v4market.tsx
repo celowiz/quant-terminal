@@ -518,7 +518,7 @@ function sidraDate(id: string, code: string) { const y = code.slice(0, 4), n = +
 export function ECSTView() {
   const { data: e, err } = useJSON<any>('econ.json')
   const s = useJSON<any>('ecst.json')
-  const [sel, setSel] = useState<string>('IPCA 12m')
+  const [sel, setSel] = useUrlState<string>('sel', 'IPCA 12m', Q.text())
   const rows = useMemo(() => {
     if (!e) return null
     const S = (id: string) => (e.series as any[]).find(x => x.id === id)?.points as [string, number][] | undefined
