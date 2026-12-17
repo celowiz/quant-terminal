@@ -392,7 +392,7 @@ export function TRAView({ ticker }: { ticker: string }) {
 // ======================= HDS =======================
 export function HDSView({ ticker }: { ticker: string }) {
   const { data: h, err } = useJSON<any>(hasData('HDS', ticker) ? `holders/${tickerKey(ticker)}.json` : null)
-  const [tab, setTab] = useState(0)
+  const [tab, setTab] = useUrlState('t', 0, Q.int(0, 1))
   const calc = useMemo(() => {
     if (!h) return null
     const rest = (n: string) => /^(Outros|Ações Tesouraria)/i.test(n)
