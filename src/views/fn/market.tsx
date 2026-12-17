@@ -98,7 +98,7 @@ const wfiIdx = (name: string) => { const n = WFI_IDX[name]; return n ? (wPT() ? 
 export function WFIView() {
   const { data: d, err } = useJSON<any>('wfi.json')
   const desk = useDesktop()
-  const [tab, setTab] = useState(0)
+  const [tab, setTab] = useUrlState('t', 0, Q.int(0, 3))
   const [more, setMore] = useState(false)
   const title = wL('World fixed income', 'Renda fixa mundial')
   if (!d) return <FnScreen code="WFI" title={title} ownTitle><Loading err={err} /></FnScreen>
