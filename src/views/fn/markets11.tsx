@@ -189,7 +189,7 @@ export function GMMView() {
 const S_FXC = { title: 'Currency Cross Rates', mode: 'Mode', modes: [{ v: 'last', l: 'Last' }, { v: 'd1', l: '1D %' }, { v: 'w1', l: '1W %' }], ptax: 'PTAX (BRL per unit)', c: { ccy: 'Ccy', buy: 'Buy', sell: 'Sell', chg: '1D %', date: 'Date', spark: '60D vs USD' }, base: 'Row → column: units of column per 1 row', usd: 'vs USD (units per USD)' }
 export function FXCView() {
   const { data: d, err } = useJSON<any>('fxc.json')
-  const [mode, setMode] = useState<'last' | 'd1' | 'w1'>('last'), [hi, setHi] = useState<string | null>(null)
+  const [mode, setMode] = useUrlState<'last' | 'd1' | 'w1'>('m', 'last', Q.oneOf(['last', 'd1', 'w1'])), [hi, setHi] = useUrlState<string | null>('c', null, Q.opt(Q.text(/^[\w.^-]{1,6}$/)))
   const S = S_FXC
   if (!d) return <FnScreen code="FXC" title={S.title}><Loading2 err={err} /></FnScreen>
   const u = (o: any, c: string) => c === 'USD' ? 1 : o?.[c]
