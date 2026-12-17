@@ -374,8 +374,8 @@ export function ECONView() {
 const CCY = ['USD', 'BRL', 'EUR', 'GBP', 'JPY', 'CHF', 'CAD', 'AUD', 'CNY', 'MXN']
 export function FXView() {
   const { data: d, err } = useJSON<any>('fx.json')
-  const [tab, setTab] = useState(0)
-  const [pair, setPair] = useState('BRL')
+  const [tab, setTab] = useUrlState('t', 0, Q.int(0, 3))
+  const [pair, setPair] = useUrlState('c', 'BRL', Q.text(/^[\w.^-]{1,6}$/))
   // aba PTAX: boletins do dia direto do BC (abertura ~10h, intermediários ~11h e ~12h, fechamento ~13h); dias úteis 10:00–13:30 a cada 2 min
   const pt = useLive(tab === 2 ? () => ptaxLive(brt(Date.now()).day) : null, now => { const x = brt(now); return x.dow >= 1 && x.dow <= 5 && x.min >= 600 && x.min <= 810 ? 120000 : null }, [tab === 2])
   if (!d) return <FnScreen code="FX"><Loading err={err} /></FnScreen>
