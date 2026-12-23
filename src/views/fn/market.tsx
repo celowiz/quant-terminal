@@ -17,6 +17,7 @@ import { useLive, feedLive, sgsLive, focusLive, ptaxLive, liveFile, useWorldLive
 import { mergeNews, mergeSgs, mergePoints, releaseNear, brt, applyQuote, quoteFresh, quotesBadge, type LiveInfo, type WQuote } from '../../lib/live.mjs'
 import { econBrLive } from '../../lib/brLive.mjs'
 import { econUsAdd } from '../../lib/usLive.mjs'
+import StackedBreakdown from '../../components/fn/StackedBreakdown'
 import { useUrlState, readUrlParam, writeUrlParams, Q } from '../../hooks/useUrlState'
 
 const lastIdx = (a: (number | null)[]) => { let i = a.length - 1; while (i >= 0 && a[i] == null) i--; return i }
@@ -265,6 +266,20 @@ const econUnit = (id: string, fallback?: string) => { const L = ECON_LAB[id]; re
 const econFocus = (ind: string) => { const L = ECON_FOCUS[ind]; return L ? eL(L[0], L[1]) : ind }
 const FOCUS_IND = ['IPCA', 'Selic', 'PIB Total', 'Câmbio', 'IGP-M']
 const ECON_US_ADD = { HSN1F: { name: 'US new home sales (annualized)', unit: 'thousands', freq: 'M', after: 'GDPC1' } }
+type NhsRegions = { dates: string[]; total: (number | null)[]; northeast: (number | null)[]; midwest: (number | null)[]; south: (number | null)[]; west: (number | null)[] }
+/** junta o histórico publicado com os últimos meses ao vivo (datas novas entram; existentes são revisadas) */
+export function mergeRegions(base?: NhsRegions | null, live?: NhsRegions | null): NhsRegions | null {
+  if (!base || !Array.isArray(base.dates) || !base.dates.length) return live && Array.isArray(live.dates) && live.dates.length ? live : null
+  if (!live || !Array.isArray(live.dates) || !live.dates.length) return base
+  const K = ['total', 'northeast', 'midwest', 'south', 'west'] as const
+  const out: NhsRegions = { dates: [...base.dates], total: [...base.total], northeast: [...base.northeast], midwest: [...base.midwest], south: [...base.south], west: [...base.west] }
+  const idx = new Map(out.dates.map((dd, i) => [dd, i])), last = out.dates[out.dates.length - 1]
+  live.dates.forEach((dd, j) => {
+    if (idx.has(dd)) { const i = idx.get(dd)!; for (const k of K) { const v = live[k]?.[j]; if (typeof v === 'number') out[k][i] = v } }
+    else if (dd > last) { out.dates.push(dd); for (const k of K) { const v = live[k]?.[j]; out[k].push(typeof v === 'number' ? v : null) } }
+  })
+  return out
+}
 type BrLive = { sgs?: Record<string, [string, number][]>; sidra?: Record<string, [string, string, number][]> }
 /** cadência ao vivo do ECON: dias úteis 08:00–19:00 a cada 5 min; segunda 08:00–09:30 (pesquisa de expectativas) a cada 2 min; fora disso só ao abrir */
 export const econNext = (now: number) => { const t = brt(now); if (t.dow < 1 || t.dow > 5) return null; if (t.dow === 1 && t.min >= 480 && t.min <= 570) return 120000; return t.min >= 480 && t.min <= 1140 ? 300000 : null }
@@ -287,7 +302,8 @@ export function ECONView() {
   const cal = useJSON<any>('eco.json').data
   const lv = useLive(d0 ? () => econLive(d0) : null, now => (releaseNear(cal?.events, now, ['BR'], 1, 20) ? 30000 : econNext(now)), [d0])
   // séries dos EUA: últimas observações lidas pelo monitor de dados do site (a cada 30 min nos dias úteis)
-  const usLv = useLive(() => liveFile<{ series: Record<string, [string, number][]> }>('fred.json').then(j => (j && j.series && typeof j.series === 'object' ? j.series : null)), watcherNext, [])
+  const usFile = useLive(() => liveFile<{ series: Record<string, [string, number][]>; regions?: Record<string, NhsRegions> }>('fred.json').then(j => (j && j.series && typeof j.series === 'object' ? j : null)), watcherNext, [])
+  const usLv = { data: usFile.data ? usFile.data.series : null, at: usFile.at }
   // divulgações oficiais do Brasil lidas pelo monitor de dados do site (br.json): séries do IBGE, como o IPCA-15 em
   // 12 meses, e as do Banco Central como reserva quando a consulta direta do navegador falha
   const brLv = useLive(() => liveFile<BrLive>('br.json').then(j => (j && (j.sgs || j.sidra) ? j : null)),
@@ -306,6 +322,8 @@ export function ECONView() {
     const focus = FOCUS_IND.flatMap(ind => { const o = old.filter(r => r.indicator === ind), n = byInd.get(ind); return n && (!o.length || n[0].date > o[0].date) ? n : o })
     return { ...d0, series: seriesUS, focus }
   }, [d0, lv.data, usLv.data, brLv.data])
+  // detalhamento por região (vendas de casas novas): histórico do retrato diário + últimos meses do arquivo ao vivo
+  const nhsRegions = useMemo(() => mergeRegions(d0?.regions?.HSN1F, usFile.data?.regions?.HSN1F), [d0, usFile.data])
   const econAt = Math.max(lv.at || 0, usLv.at || 0, brLv.at || 0)
   const live: LiveInfo | null = econAt ? { kind: 'checked', at: econAt } : null
   const [sel, setSel] = useUrlState<string>('sel', 'SGS13522', Q.text(/^[\w.^-]{1,24}$/))
@@ -368,8 +386,19 @@ export function ECONView() {
           {!desk && <button data-econ-more type="button" className="px-2 py-[1px] text-[11px] border self-start" style={{ borderColor: C.line, color: C.amber }} onClick={() => setMore(!more)}>{more ? eL('Fewer columns', 'Menos colunas') : eL('More columns', 'Mais colunas')}</button>}
         </div>
         <div className="flex flex-col gap-2 min-w-0">
-          <Panel title={`${chartName}${chartUnit ? ` (${chartUnit})` : ''}`}>
-            <FnChart height={300} alwaysLegend panes={[{ series: [{ kind: s && ECON_BARS.has(s.id) ? 'hist' : 'line', data: (s?.points || []).map((p: any) => ({ time: p[0], value: p[1], color: p[1] >= 0 ? C.amber : C.down })), color: C.amber, title: chartName, decimals: 2, locale: loc }] }]} />
+          <Panel title={s?.id === 'HSN1F' && nhsRegions ? eL('US new home sales by region (thousands, SAAR)', 'Vendas de casas novas dos EUA por região (milhares, anualizado c/ ajuste sazonal)') : `${chartName}${chartUnit ? ` (${chartUnit})` : ''}`}>
+            {s?.id === 'HSN1F' && nhsRegions ? (
+              <StackedBreakdown dates={nhsRegions.dates} total={nhsRegions.total} height={300} locale={loc} years={5}
+                totalLabel={eL('Total', 'Total')}
+                yLabel={eL('Thousands, SAAR', 'Milhares, anualizado c/ ajuste sazonal')}
+                parts={[
+                  { key: 'northeast', label: eL('Northeast', 'Nordeste'), color: C.blue, values: nhsRegions.northeast },
+                  { key: 'midwest', label: eL('Midwest', 'Centro-Oeste'), color: C.down, values: nhsRegions.midwest },
+                  { key: 'south', label: eL('South', 'Sul'), color: C.purple, values: nhsRegions.south },
+                  { key: 'west', label: eL('West', 'Oeste'), color: C.yellow, values: nhsRegions.west },
+                ]} />
+            ) : <FnChart height={300} alwaysLegend panes={[{ series: [{ kind: s && ECON_BARS.has(s.id) ? 'hist' : 'line', data: (s?.points || []).map((p: any) => ({ time: p[0], value: p[1], color: p[1] >= 0 ? C.amber : C.down })), color: C.amber, title: chartName, decimals: 2, locale: loc }] }]} />
+            }
           </Panel>
           <Panel title={`${eL('Market survey — medians', 'Pesquisa de mercado — medianas')}${focus[0]?.date ? ` (${dBR(focus[0].date)})` : ''}`}>
             <div data-econ-survey className="min-w-0 w-full overflow-x-auto">
