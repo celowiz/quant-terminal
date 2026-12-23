@@ -70,7 +70,8 @@ test('trackRouteLoad: no intent → function_open source url; runs once per load
   A.trackRouteLoad({ functionCode: 'CDIE', ticker: '' }, w)
   const fo = events(w, 'function_open')
   assert.equal(fo.length, 1)
-  assert.equal(fo[0][2].source, 'url')
+  assert.equal(fo[0][2].nav_source, 'url')
+  assert.equal(fo[0][2].source, undefined, 'reserved GA4 param source must not be sent')
   assert.equal(fo[0][2].function_code, 'CDIE')
   assert.equal(fo[0][2].ticker, undefined)
 })
@@ -79,7 +80,8 @@ test('nav intent from the command line / list survives the page load', () => {
   const w = fakeWin()
   A.rememberNavIntent({ kind: 'function', source: 'command', functionCode: 'GPC' }, w)
   A.trackRouteLoad({ functionCode: 'GPC', ticker: 'PETR4' }, w)
-  assert.equal(events(w, 'function_open')[0][2].source, 'command')
+  assert.equal(events(w, 'function_open')[0][2].nav_source, 'command')
+  assert.equal(events(w, 'function_open')[0][2].source, undefined)
   assert.equal(A.consumeNavIntent(w), null, 'intent is consumed')
 })
 
@@ -98,7 +100,7 @@ test('stale intent (> 60 s) is ignored', () => {
 })
 
 test('invalid function source falls back to url', () => {
-  assert.equal(A.buildFunctionOpenParams({ functionCode: 'des', source: 'bogus' }).source, 'url')
+  assert.equal(A.buildFunctionOpenParams({ functionCode: 'des', source: 'bogus' }).nav_source, 'url')
 })
 
 test('settings_change only for known settings; reset → defaults', () => {
@@ -159,4 +161,42 @@ test('gtag.js waits for the first interaction (or idle), then loads once', () =>
   assert.equal(w.appended.length, 1)
   ls.keydown[0](); timers[0][0]() // idle depois da interação não injeta de novo
   assert.equal(w.appended.length, 1)
+})
+
+// Nomes que o GA4 interpreta como dados de campanha/tráfego: um evento que os envie sobrescreve a atribuição da sessão.
+const GA_RESERVED_ATTRIBUTION = ['source', 'medium', 'campaign', 'campaign_id', 'campaign_source', 'campaign_medium', 'campaign_name',
+  'term', 'content', 'source_platform', 'creative_format', 'marketing_tactic', 'page_referrer']
+
+test('no gtag payload uses GA4 reserved attribution params (source/medium/campaign...)', () => {
+  const w = fakeWin({ search: '?utm_source=x&utm_medium=social&utm_campaign=2026-12-18-setor-externo' })
+  A.initGoogleAnalytics(w)
+  for (const src of [undefined, 'command', 'list']) {
+    w.__qtRouteTracked = false
+    if (src) A.rememberNavIntent({ kind: 'function', source: src, functionCode: 'OMON' }, w)
+    A.trackRouteLoad({ functionCode: 'OMON', ticker: '' }, w)
+  }
+  A.rememberNavIntent({ kind: 'ticker', ticker: 'VALE3' }, w)
+  w.__qtRouteTracked = false
+  A.trackRouteLoad({ functionCode: 'GPC', ticker: 'VALE3' }, w)
+  A.trackEvent('settings_change', A.buildSettingsChangeParams('language', 'pt'), w)
+  A.trackEvent('outbound_click', { ...A.buildOutboundParams('https://x.com/a', 'celowiz.github.io'), transport_type: 'beacon' }, w)
+  A.trackEvent('share', A.buildShareParams({ functionCode: 'GPC', method: 'link' }), w)
+  A.trackEvent('chart_interaction', A.buildChartInteractionParams({ functionCode: 'GPC', period: '1A' }), w)
+  A.trackEvent('help_open', A.buildHelpOpenParams({ functionCode: 'GPC' }), w)
+  const all = calls(w)
+  assert.ok(all.some(c => c[0] === 'event' && c[1] === 'function_open'))
+  for (const c of all) {
+    const params = c[2]
+    if (!params || typeof params !== 'object') continue
+    for (const k of GA_RESERVED_ATTRIBUTION) assert.ok(!(k in params), c[0] + ' ' + (c[1] ?? '') + " sends reserved param '" + k + "'")
+  }
+  assert.deepEqual(events(w, 'function_open').map(c => c[2].nav_source), ['url', 'command', 'list'])
+})
+
+test('page_view keeps the normalized path and does not set campaign/referrer fields', () => {
+  const w = fakeWin({ search: '?utm_source=x&utm_medium=social' })
+  A.trackRouteLoad({ functionCode: 'OMON', ticker: '' }, w)
+  const pv = events(w, 'page_view')[0][2]
+  assert.equal(pv.page_path, '/quant-terminal/OMON')
+  for (const k of GA_RESERVED_ATTRIBUTION) assert.ok(!(k in pv))
 })
