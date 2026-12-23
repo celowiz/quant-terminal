@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { format, subMonths, subYears, startOfYear, parseISO } from 'date-fns'
 import { t } from '../../lib/i18n'
+import { expiryLabel, futuresPrevClose } from '../../lib/futRoll.mjs'
 import { getPrices, getJSON, tickerKey, tickerMeta, go, RECENT_PERIODS, type Price } from '../../lib/static'
 import '../../lib/coverage'
 import { covers } from '../../lib/activeTicker.mjs'
@@ -181,8 +182,12 @@ export default function ChartScreen({ ticker, mode, log = false }: { ticker: str
   const obs = hover || pinned || last
   const obsIdx = obs ? rows.indexOf(obs) : -1
   const obsPrev = obsIdx > 0 ? rows[obsIdx - 1] : prev
-  const chg = obs && obsPrev ? obs.close - obsPrev.close : null
-  const chgPct = chg != null && obsPrev ? (chg / obsPrev.close) * 100 : null
+  // futuro contínuo: a variação da última barra usa o fechamento anterior do mesmo contrato que está sendo cotado,
+  // não a barra anterior da série contínua (que pode ser de outro vencimento depois de uma rolagem)
+  const futPrev = tf === 'd' && obs && all.length && obs.time === all[all.length - 1].time ? futuresPrevClose(meta, obs.time) : null
+  const prevClose = futPrev ?? (obsPrev ? obsPrev.close : null)
+  const chg = obs && prevClose ? obs.close - prevClose : null
+  const chgPct = chg != null && prevClose ? (chg / prevClose) * 100 : null
   const chgColor = chg == null ? T.text : chg > 0 ? T.high : chg < 0 ? T.low : T.text
   const smaVal = (n: number) => {
     const i = history.findIndex(r => r.time === obs?.time)
@@ -271,6 +276,7 @@ export default function ChartScreen({ ticker, mode, log = false }: { ticker: str
       <div className="flex items-center gap-x-5 gap-y-1 flex-wrap px-3 py-1 border-b border-[#3a3a3a] text-[13px]" style={{ background: tc('#000') }}>
         {/* ticker + nome ficam só na barra do topo (evita a linha duplicada logo abaixo) */}
         {meta?.unit && <span className="text-[#8a8a8a]">{meta.unit}</span>}
+        {expiryLabel(meta?.expiry, lang() === 'pt' ? 'pt' : 'en') && <span className="text-[#8a8a8a]" data-expiry={meta.expiry} title={L('Contract month on screen', 'Vencimento do contrato na tela')}>{L('expiry', 'venc.')} {expiryLabel(meta?.expiry, lang() === 'pt' ? 'pt' : 'en')}</span>}
         <span className="font-bold text-white text-[15px]">{nf(obs?.close, dec)}</span>
         <span style={{ color: chgColor }}>{chg == null ? '' : `${chg > 0 ? '+' : ''}${nf(chg, dec)}`}</span>
         <span style={{ color: chgColor }}>{chgPct == null ? '' : `${chgPct > 0 ? '+' : ''}${nf(chgPct)}%`}</span>

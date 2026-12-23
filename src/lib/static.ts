@@ -39,6 +39,8 @@ export type TickerMeta = {
   name_pt?: string; sector?: string; sector_pt?: string; tracks?: string
   /** cobertura ampliada (S&P 500, FIIs, BDRs, ETFs B3, criptos): sem página estática por ticker, abre pelo 404.html */
   ext?: boolean
+  /** futuros contínuos: fechamento anterior do mesmo contrato cotado (prev_date = pregão desse fechamento) e vencimento 'AAAA-MM' */
+  prev_close?: number; prev_date?: string; expiry?: string
 }
 export type TickersFile = { generated_at: string; source: string; tickers: TickerMeta[] }
 export type Price = { time: string; open: number; high: number; low: number; close: number; volume: number }

@@ -14,6 +14,7 @@ import { downloadCSV, CsvBtn, dayNum, fromDay, heat, HBars, VertexBars } from '.
 import { useLive, b3QuoteLive, b3DayLive, useWorldLive, liveFile, watcherNext } from '@/lib/liveFetch'
 import { releaseNear } from '@/lib/live.mjs'
 import { ecstBrLive, econSgsLive } from '@/lib/brLive.mjs'
+import { expiryLabel } from '@/lib/futRoll.mjs'
 import { b3FutOpen, dolCodes, futBadge, applyQuote, quoteFresh, quotesBadge, type LiveInfo, type WQuote } from '@/lib/live.mjs'
 import { useUrlState, Q } from '../../hooks/useUrlState'
 
@@ -636,7 +637,9 @@ export function GLCOView() {
       // último negócio sobre o ajuste anterior; as variações de período seguem nos fechamentos (retrato diário)
       r = { ...r0, last: q[0], chg: q[0] - q[1], pct: (q[0] / q[1] - 1) * 100, date: ap.dates[ap.dates.length - 1], series: ap.dates.map((t: string, k: number) => [t, ap.close[k]]), live: quoteFresh(q, now) }
     }
-    return { ...r, g: i === 0 || a[i - 1].group !== r.group ? r.group : '', spark: r.series.slice(-60).map((p: any) => p[1]) }
+    // sem cotação do monitor: Var. e Var.% contra o fechamento anterior do mesmo contrato, gravado pelo pipeline
+    if (!ap.applied && r0.prev > 0 && typeof r0.last === 'number') r = { ...r, chg: r0.last - r0.prev, pct: (r0.last / r0.prev - 1) * 100 }
+    return { ...r, g: i === 0 || a[i - 1].group !== r.group ? r.group : '', venc: expiryLabel(r.expiry, lang() === 'pt' ? 'pt' : 'en'), spark: r.series.slice(-60).map((p: any) => p[1]) }
   })
   const cur = rows.find(r => r.ticker === sel) || rows[0]
   const live: LiveInfo | null = used.length ? quotesBadge(used, wl ? Date.parse(wl.generated_at) : null, now) : null
@@ -649,7 +652,7 @@ export function GLCOView() {
     <FnScreen code="GLCO" title="Global commodities – futures (front month)" note={note} live={live}
       right={nLive ? <span className="text-[11px]" style={{ color: C.muted }} data-glco-nlive>{pt ? `● negociando agora: ${nLive} de ${rows.length}` : `● trading now: ${nLive} of ${rows.length}`}</span> : undefined}>
       <Grid onRow={(r: any) => setSel(r.ticker)} rowStyle={(r: any) => r.ticker === cur.ticker ? { background: tc('#2a1d08') } : undefined} rows={rows} cols={[
-        { k: 'g', label: 'Group', color: () => C.amber }, { k: 'name', label: 'Commodity', color: () => C.white }, { k: 'ticker', label: 'Ticker', color: () => C.muted }, { k: 'exchange', label: 'Exchange', color: () => C.muted }, { k: 'unit', label: 'Unit', color: () => C.muted },
+        { k: 'g', label: 'Group', color: () => C.amber }, { k: 'name', label: 'Commodity', color: () => C.white }, { k: 'ticker', label: 'Ticker', color: () => C.muted }, { k: 'venc', label: pt ? 'Venc.' : 'Expiry', color: () => C.muted, fmt: (x: any) => x || '—' }, { k: 'exchange', label: 'Exchange', color: () => C.muted }, { k: 'unit', label: 'Unit', color: () => C.muted },
         { k: 'last', label: 'Last', align: 'r', fmt: (x, r: any) => <span data-glco-live={r.live ? '1' : undefined}>{nf(x, x >= 1000 ? 1 : 2)}{r.live ? <span style={{ color: C.up }}> ●</span> : null}</span>, color: () => C.amber }, { k: 'chg', label: 'Var.', align: 'r', fmt: x => nf(x, 2), color: x => clr(x) }, { k: 'pct', label: 'Var.%', align: 'r', fmt: x => pf(x), color: x => clr(x) },
         { k: 'w1', label: '1W', align: 'r', fmt: x => pf(x, 1), color: x => clr(x) }, { k: 'm1', label: '1M', align: 'r', fmt: x => pf(x, 1), color: x => clr(x) }, { k: 'm3', label: '3M', align: 'r', fmt: x => pf(x, 1), color: x => clr(x) }, { k: 'ytd', label: 'YTD', align: 'r', fmt: x => pf(x, 1), color: x => clr(x) }, { k: 'y1', label: '1Y', align: 'r', fmt: x => pf(x, 1), color: x => clr(x) },
         { k: 'lo52', label: '52w Low', align: 'r', fmt: x => nf(x, 2) }, { k: 'hi52', label: '52w High', align: 'r', fmt: x => nf(x, 2) }, { k: 'spark', label: '3 months', fmt: x => <Spark data={x} color={C.amber} /> }, { k: 'date', label: 'Date', fmt: x => dBR(x), color: () => C.muted },
