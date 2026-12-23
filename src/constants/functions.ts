@@ -47,6 +47,7 @@ export const FUNCTION_LIST: FunctionItem[] = [
   { code: 'SPLIT', desc: 'Historical Splits', pt: 'Histórico de desdobramentos', cat: 'equity' },
   { code: 'BETA', desc: 'Beta and Correlation', pt: 'Beta e correlação', cat: 'equity' },
   { code: 'VOL', desc: 'Historical Volatility', pt: 'Volatilidade histórica', cat: 'equity' },
+  { code: 'VCONE', desc: 'Volatility Cone & Regimes', pt: 'Cone e regimes de volatilidade', cat: 'equity' },
   { code: 'HS', desc: 'Historical Spread', pt: 'Spread histórico', cat: 'equity' },
   { code: 'HRA', desc: 'Historical Regression', pt: 'Regressão histórica', cat: 'equity' },
   { code: 'MRR', desc: 'Member Returns / Monthly', pt: 'Retornos mensais', cat: 'equity' },
