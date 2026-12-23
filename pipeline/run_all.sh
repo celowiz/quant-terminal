@@ -59,6 +59,7 @@ wait
 # ---- fase 2 -------------------------------------------------------------------------------------------
 (
   run extra    build_extra.py      # GIP, GLCO, ECFC, ECST, HDS, FA, screener EQS/RV/MOST (universe, corp_index)
+  run rolls    build_rolls.py      # futuros contínuos: fechamento anterior do mesmo contrato, vencimento e ajuste proporcional de rolagem
   run macro    build_macro.py      # WB, FOMC, WIRP, TAYL (+ fomc_sync: TAYL/USMM), ECO, FXFC, FXC, GMM (rates + markets + extra)
   run credit   build_credit.py     # YAS, DRSK, ECTR (rates + screener do extra)
 ) &
