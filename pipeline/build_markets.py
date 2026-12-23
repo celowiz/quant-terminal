@@ -142,6 +142,7 @@ ECON_BR = [
     (12, 'CDI', '% a.d.', 'D', None),
     (433, 'IPCA – variação mensal', '% m/m', 'M', None),
     (13522, 'IPCA – acumulado 12 meses', '% 12m', 'M', None),
+    (7478, 'IPCA-15 – variação mensal', '% m/m', 'M', None),
     (189, 'IGP-M – variação mensal', '% m/m', 'M', None),
     (188, 'INPC – variação mensal', '% m/m', 'M', None),
     (24369, 'Taxa de desocupação (PNAD Contínua)', '%', 'M', None),
@@ -176,6 +177,21 @@ def econ():
         except Exception as e:
             print('econ', code, e)
             if f'SGS{code}' in prev: items.append(prev[f'SGS{code}'])
+    try:
+        v = get_json('https://apisidra.ibge.gov.br/values/t/3065/n1/all/v/1120/p/last%20160')[1:]
+        pts = [[f'{r["D3C"][:4]}-{r["D3C"][4:]}-01', float(r['V'])] for r in v if r['V'] not in ('...', '-', 'X', '..')]
+        if not pts: raise RuntimeError('vazio')
+        items.append({'id': 'IPCA15_12M', 'country': 'BR', 'name': 'IPCA-15 – acumulado 12 meses', 'unit': '% 12m', 'freq': 'M',
+                      'source': 'IBGE SIDRA tabela 3065', 'points': pts})
+    except Exception as e:
+        print('econ ipca15 12m', e)
+        if 'IPCA15_12M' in prev: items.append(prev['IPCA15_12M'])
+    # IPCA-15 logo depois do IPCA (mensal e 12 meses)
+    order = {'SGS7478': 'SGS13522', 'IPCA15_12M': 'SGS7478'}
+    for sid, after in order.items():
+        it = next((x for x in items if x['id'] == sid), None)
+        if it and any(x['id'] == after for x in items):
+            items.remove(it); items.insert(next(i for i, x in enumerate(items) if x['id'] == after) + 1, it)
     try:
         f = fred([i for i, *_ in ECON_US], start.isoformat())
         for i, name, unit, fq in ECON_US:
