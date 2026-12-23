@@ -70,7 +70,9 @@ export function buildFunctionOpenParams({ functionCode, ticker, source }) {
   return sanitizeParams({
     function_code: String(functionCode || 'HOME').toUpperCase(),
     ticker: ticker || undefined,
-    source: FUNCTION_SOURCES.includes(source) ? source : 'url',
+    // 'nav_source' e não 'source': no GA4 o parâmetro 'source' é reservado (origem da campanha)
+    // e sobrescrevia a sessionSource (aparecia 'url'/'command'/'list' no lugar de x, google, etc.)
+    nav_source: FUNCTION_SOURCES.includes(source) ? source : 'url',
   })
 }
 export function buildTickerSelectParams({ ticker, functionCode }) {
