@@ -5,6 +5,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { fetchIbgeLive } from '@/lib/ibgeLive'
 import { useLive, blsLive, liveFile, watcherNext } from '@/lib/liveFetch'
 import { ecoBrFill } from '@/lib/brLive.mjs'
+import { ecoUsFill } from '@/lib/usLive.mjs'
 import { blsPending, ecoFill, releaseNear, type LiveInfo } from '@/lib/live.mjs'
 import { lang } from '@/lib/settings'
 import FnChart from '@/components/fn/FnChart'
@@ -92,16 +93,20 @@ export function ECOView() {
     now => (pend.some((e: any) => now - Date.parse(e.time) <= 30 * 60000) ? 60000 : null), [ids.join(',')])
   const filled = useMemo(() => (d0 && bls.data ? ecoFill(d0.events, bls.data, Date.now()) : null), [d0, bls.data])
   // realizado das divulgações do Brasil: lido do monitor de dados do site (br.json), sem esperar a atualização diária
+  // divulgações dos EUA acompanhadas pela agenda: séries lidas pelo monitor de dados do site (fred.json)
+  const usLv = useLive(() => liveFile<{ series: Record<string, [string, number][]> }>('fred.json').then(j => (j && j.series && typeof j.series === 'object' ? j.series : null)),
+    now => (d0 && releaseNear(d0.events, now, ['US'], 1, 40) ? 30000 : watcherNext(now)), [d0])
   const brLv = useLive(() => liveFile<any>('br.json').then(j => (j && (j.sgs || j.sidra) ? j : null)),
     now => (d0 && releaseNear(d0.events, now, ['BR'], 1, 40) ? 30000 : watcherNext(now)), [d0])
   const d = useMemo(() => {
     const base = filled?.filled ? { ...d0, events: filled.events } : d0
     const all = base && live?.length ? { ...base, events: [...base.events, ...live] } : base
-    if (!all || !brLv.data) return all
-    const f = ecoBrFill(all.events, brLv.data, Date.now())
-    return f.filled ? { ...all, events: f.events } : all
-  }, [d0, filled, live, brLv.data])
-  const liveAt = Math.max(bls.at || 0, brLv.at || 0)
+    let evs = all ? all.events : null
+    if (evs && brLv.data) { const f = ecoBrFill(evs, brLv.data, Date.now()); if (f.filled) evs = f.events }
+    if (evs && usLv.data) { const f = ecoUsFill(evs, usLv.data, Date.now()); if (f.filled || f.revised) evs = f.events }
+    return all && evs !== all.events ? { ...all, events: evs } : all
+  }, [d0, filled, live, brLv.data, usLv.data])
+  const liveAt = Math.max(bls.at || 0, brLv.at || 0, usLv.at || 0)
   const liveB: LiveInfo | null = liveAt ? { kind: 'checked', at: liveAt } : null
   const ctys = useMemo(() => {
     const have = new Set(((d?.events || []) as any[]).map(e => e.country))
