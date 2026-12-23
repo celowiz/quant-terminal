@@ -8,6 +8,8 @@ import { usePrices } from './tech'
 import { L } from './desLabels'
 import { TICKERS } from '../../lib/universe'
 import { marketStats } from '../../lib/marketStats.mjs'
+import { expiryLabel, futuresPrevClose } from '../../lib/futRoll.mjs'
+import { lang } from '../../lib/settings'
 import type { TickerMeta } from '../../lib/static'
 import { safeUrl } from '../../lib/safe.mjs'
 import { useUrlState, Q } from '../../hooks/useUrlState'
@@ -33,8 +35,16 @@ export function DESMarket({ ticker }: { ticker: string }) {
   const m = marketMeta(ticker)!
   const { rows, err } = usePrices(ticker)
   const [tab, setTab] = useUrlState('t', 0, Q.int(0, 3))
+  const tk = useJSON<any>('tickers.json')
+  const fm = (tk.data?.tickers as any[] | undefined)?.find(x => x.ticker === m.ticker) || m
   const crypto = m.class === 'crypto'
-  const s = useMemo(() => rows ? marketStats(rows, crypto ? 365 : 252) : null, [rows, crypto])
+  const s0 = useMemo(() => rows ? marketStats(rows, crypto ? 365 : 252) : null, [rows, crypto])
+  // futuro contínuo: variação de 1 dia contra o fechamento anterior do mesmo contrato cotado
+  const s = useMemo(() => {
+    if (!s0 || !rows?.length) return s0
+    const pc = futuresPrevClose(fm, rows[rows.length - 1].time)
+    return pc && s0.last?.close ? { ...s0, chg1d: s0.last.close / pc - 1 } : s0
+  }, [s0, rows, fm])
   const tabs = [L('1 year', '1 ano'), L('5 years', '5 anos'), L('Full history', 'Histórico completo')]
   if (!rows || !s) return <FnScreen code="DES" ticker={ticker}><Loading err={err} /></FnScreen>
   const last = s.last, d = dec(last.close)
@@ -59,7 +69,7 @@ export function DESMarket({ ticker }: { ticker: string }) {
         <div className="grid gap-2 content-start">
           <Panel title={L('Profile', 'Perfil')}>
             <KV rows={[[L('Ticker', 'Ticker'), short(ticker), C.amber], [L('Name', 'Nome'), m.name], [L('Asset class', 'Classe'), m.class ? L(...CLASS[m.class]) : '—'],
-              [L('Quote', 'Cotação'), quote(m)], ...(safeUrl(m.link) ? [[L('Exchange page', 'Página na bolsa'), <a key="l" className="underline" style={{ color: C.amber }} href={safeUrl(m.link)} target="_blank" rel="noopener noreferrer">{(m.link || "").replace(/^https?:\/\//, '').replace(/\/$/, '')}</a>]] as [string, React.ReactNode][] : []),
+              [L('Quote', 'Cotação'), quote(m)], ...(expiryLabel(fm.expiry, lang() === 'pt' ? 'pt' : 'en') ? [[L('Contract month', 'Vencimento'), expiryLabel(fm.expiry, lang() === 'pt' ? 'pt' : 'en')!] as [string, string]] : []), ...(safeUrl(m.link) ? [[L('Exchange page', 'Página na bolsa'), <a key="l" className="underline" style={{ color: C.amber }} href={safeUrl(m.link)} target="_blank" rel="noopener noreferrer">{(m.link || "").replace(/^https?:\/\//, '').replace(/\/$/, '')}</a>]] as [string, React.ReactNode][] : []),
               [L('Daily data', 'Dados diários'), co ? L('Close only', 'Só fechamento') : L('Open, high, low, close', 'Abertura, máxima, mínima, fechamento')],
               [L('History since', 'Histórico desde'), dBR(rows[0].time)], [L('Sessions', 'Pregões'), nf(rows.length, 0)]]} />
           </Panel>
