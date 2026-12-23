@@ -12,6 +12,7 @@ import FnRedirect from '@/components/fn/FnRedirect'
 
 type V = ComponentType<{ ticker: string }>
 const VIEWS: Record<string, V> = {
+  BACK: dynamic(() => import('./back/[ticker]/View'), { ssr: false }) as V,
   BETA: dynamic(() => import('./beta/[ticker]/View'), { ssr: false }) as V,
   CF: dynamic(() => import('./cf/[ticker]/View'), { ssr: false }) as V,
   CN: dynamic(() => import('./cn/[ticker]/View'), { ssr: false }) as V,
