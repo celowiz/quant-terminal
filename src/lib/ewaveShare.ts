@@ -191,7 +191,11 @@ export async function buildShareImage(fmt: ShareFormat): Promise<Blob> {
     text(info.ticker, P, 92, 66, WHITE, true)
     font(66, true); const wtk = ctx.measureText(info.ticker).width
     font(28); const dateW = ctx.measureText(info.date + '  ·  ' + T.last + ' ' + info.last).width
-    font(30); text(fitText(ctx, info.name, W - P - dateW - 30 - (P + wtk + 22)), P + wtk + 22, 126, 30, TEXT)
+    // nome do ativo: reduz a fonte antes de cortar com reticências (evita "US Dollar …" no 4:5 e no 1:1)
+    const nameAvail = W - P - dateW - 30 - (P + wtk + 22)
+    let nsz = 30; font(nsz)
+    while (nsz > 20 && ctx.measureText(info.name).width > nameAvail) { nsz -= 1; font(nsz) }
+    text(fitText(ctx, info.name, nameAvail), P + wtk + 22, 126 + (30 - nsz) * 0.6, nsz, TEXT)
     text(info.tag, W - P, 96, 30, AMBER, true, 'right')
     text(info.date + '  ·  ' + T.last + ' ' + info.last, W - P, 138, 28, TEXT, false, 'right')
     text(fitText(ctx, info.state, W - 2 * P), P, 184, 32, WHITE, true)
