@@ -70,7 +70,7 @@ export default function StackedBreakdown({ dates, total, parts, height = 300, to
               return <rect key={p.key} x={x(i) - bw * 0.4} y={y1} width={Math.max(1, bw * 0.8)} height={Math.max(0, hgt)} fill={p.color} />
             })}</g>
           })}
-          {line && <polyline points={line} fill="none" stroke={totalColor} strokeWidth={1.6} />}
+          {line && <polyline points={line} fill="none" stroke={totalColor} strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" />}
           {xt.map(t => <text key={t.l} x={x(t.i)} y={H - 6} textAnchor="middle" fill={C.muted}>{t.l}</text>)}
           <line x1={W - m.r} x2={W - m.r} y1={m.t} y2={H - m.b} stroke={tc('#3a3a3a')} />
         </svg>
