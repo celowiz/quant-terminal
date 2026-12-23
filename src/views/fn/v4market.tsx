@@ -11,7 +11,9 @@ import { lang } from '@/lib/settings'
 import { fmtMonth, fmtQuarter, monthAbbr, fmtDayMonth } from '@/lib/dates'
 import { calName } from '@/lib/calNames.mjs'
 import { downloadCSV, CsvBtn, dayNum, fromDay, heat, HBars, VertexBars } from './v4util'
-import { useLive, b3QuoteLive, b3DayLive, useWorldLive } from '@/lib/liveFetch'
+import { useLive, b3QuoteLive, b3DayLive, useWorldLive, liveFile, watcherNext } from '@/lib/liveFetch'
+import { releaseNear } from '@/lib/live.mjs'
+import { ecstBrLive, econSgsLive } from '@/lib/brLive.mjs'
 import { b3FutOpen, dolCodes, futBadge, applyQuote, quoteFresh, quotesBadge, type LiveInfo, type WQuote } from '@/lib/live.mjs'
 import { useUrlState, Q } from '../../hooks/useUrlState'
 
@@ -516,8 +518,14 @@ const sidraPeriod = (l: string | undefined, iso: string) => {
 }
 function sidraDate(id: string, code: string) { const y = code.slice(0, 4), n = +code.slice(4); return id.startsWith('pib') ? `${y}-${String(n * 3).padStart(2, '0')}-01` : `${y}-${String(n).padStart(2, '0')}-01` }
 export function ECSTView() {
-  const { data: e, err } = useJSON<any>('econ.json')
-  const s = useJSON<any>('ecst.json')
+  const { data: e0, err } = useJSON<any>('econ.json')
+  const s0 = useJSON<any>('ecst.json')
+  // divulgações oficiais do Brasil lidas pelo monitor de dados do site (br.json, branch live): sem ele, fica o retrato diário
+  const cal = useJSON<any>('eco.json').data
+  const brLv = useLive(() => liveFile<any>('br.json').then(j => (j && (j.sgs || j.sidra) ? j : null)),
+    now => (releaseNear(cal?.events, now, ['BR'], 1, 40) ? 30000 : watcherNext(now)), [cal])
+  const e = useMemo(() => (e0 && brLv.data ? econSgsLive(e0, brLv.data) : e0), [e0, brLv.data])
+  const s = useMemo(() => ({ data: s0.data && brLv.data ? ecstBrLive(s0.data, brLv.data) : s0.data }), [s0.data, brLv.data])
   const [sel, setSel] = useUrlState<string>('sel', 'IPCA 12m', Q.text())
   const rows = useMemo(() => {
     if (!e) return null
@@ -534,6 +542,7 @@ export function ECSTView() {
     add('Brazil', 'IPCA monthly', '% m/m', S('SGS433'), mLabel, 'BCB SGS 433')
     add('Brazil', 'IPCA 12m', '% 12m', S('SGS13522'), mLabel, 'BCB SGS 13522')
     sx('ipca15', 'IPCA-15 monthly', '% m/m', 2)
+    sx('ipca15_12m', 'IPCA-15 12m', '% 12m', 2)
     add('Brazil', 'IGP-M monthly', '% m/m', S('SGS189'), mLabel, 'BCB SGS 189')
     sx('desemprego', 'Unemployment (PNAD, rolling quarter)', '%')
     add('Brazil', 'IBC-Br – 12m chg', '% y/y', S('SGS24363') ? yoy(S('SGS24363')!) : null, mLabel, 'BCB SGS 24363', 1)

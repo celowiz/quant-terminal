@@ -15,6 +15,7 @@ import { mean, std, maxDrawdown, regress } from '../../lib/quant'
 import { safeUrl, readStoredJSON, validPortfolio, validLocalAlerts } from '../../lib/safe.mjs'
 import { useLive, feedLive, sgsLive, focusLive, ptaxLive, liveFile, useWorldLive, watcherNext, type FeedItem } from '../../lib/liveFetch'
 import { mergeNews, mergeSgs, mergePoints, releaseNear, brt, applyQuote, quoteFresh, quotesBadge, type LiveInfo, type WQuote } from '../../lib/live.mjs'
+import { econBrLive } from '../../lib/brLive.mjs'
 import { useUrlState, readUrlParam, writeUrlParams, Q } from '../../hooks/useUrlState'
 
 const lastIdx = (a: (number | null)[]) => { let i = a.length - 1; while (i >= 0 && a[i] == null) i--; return i }
@@ -232,6 +233,8 @@ const ECON_LAB: Record<string, [string, string, string, string]> = {
   SGS12: ['CDI', 'CDI', '% per day', '% a.d.'],
   SGS433: ['IPCA — monthly change', 'IPCA — variação mensal', '% m/m', '% m/m'],
   SGS13522: ['IPCA — 12-month', 'IPCA — acumulado 12 meses', '% 12m', '% 12m'],
+  SGS7478: ['IPCA-15 — monthly change', 'IPCA-15 — variação mensal', '% m/m', '% m/m'],
+  IPCA15_12M: ['IPCA-15 — 12-month', 'IPCA-15 — acumulado 12 meses', '% 12m', '% 12m'],
   SGS189: ['IGP-M — monthly change', 'IGP-M — variação mensal', '% m/m', '% m/m'],
   SGS188: ['INPC — monthly change', 'INPC — variação mensal', '% m/m', '% m/m'],
   SGS24369: ['Unemployment rate (PNAD)', 'Taxa de desocupação (PNAD Contínua)', '%', '%'],
@@ -254,11 +257,12 @@ const ECON_LAB: Record<string, [string, string, string, string]> = {
 const ECON_FOCUS: Record<string, [string, string]> = {
   IPCA: ['IPCA', 'IPCA'], Selic: ['Selic', 'Selic'], 'PIB Total': ['GDP', 'PIB'], 'Câmbio': ['BRL/USD', 'Câmbio'], 'IGP-M': ['IGP-M', 'IGP-M'],
 }
-const ECON_BARS = new Set(['SGS433', 'SGS189', 'SGS188', 'SGS22707'])
+const ECON_BARS = new Set(['SGS433', 'SGS7478', 'SGS189', 'SGS188', 'SGS22707'])
 const econName = (id: string, fallback?: string) => { const L = ECON_LAB[id]; return L ? eL(L[0], L[1]) : (fallback || id) }
 const econUnit = (id: string, fallback?: string) => { const L = ECON_LAB[id]; return L ? eL(L[2], L[3]) : (fallback || '—') }
 const econFocus = (ind: string) => { const L = ECON_FOCUS[ind]; return L ? eL(L[0], L[1]) : ind }
 const FOCUS_IND = ['IPCA', 'Selic', 'PIB Total', 'Câmbio', 'IGP-M']
+type BrLive = { sgs?: Record<string, [string, number][]>; sidra?: Record<string, [string, string, number][]> }
 /** cadência ao vivo do ECON: dias úteis 08:00–19:00 a cada 5 min; segunda 08:00–09:30 (pesquisa de expectativas) a cada 2 min; fora disso só ao abrir */
 export const econNext = (now: number) => { const t = brt(now); if (t.dow < 1 || t.dow > 5) return null; if (t.dow === 1 && t.min >= 480 && t.min <= 570) return 120000; return t.min >= 480 && t.min <= 1140 ? 300000 : null }
 async function econLive(d: any) {
@@ -281,19 +285,24 @@ export function ECONView() {
   const lv = useLive(d0 ? () => econLive(d0) : null, now => (releaseNear(cal?.events, now, ['BR'], 1, 20) ? 30000 : econNext(now)), [d0])
   // séries dos EUA: últimas observações lidas pelo monitor de dados do site (a cada 30 min nos dias úteis)
   const usLv = useLive(() => liveFile<{ series: Record<string, [string, number][]> }>('fred.json').then(j => (j && j.series && typeof j.series === 'object' ? j.series : null)), watcherNext, [])
+  // divulgações oficiais do Brasil lidas pelo monitor de dados do site (br.json): séries do IBGE, como o IPCA-15 em
+  // 12 meses, e as do Banco Central como reserva quando a consulta direta do navegador falha
+  const brLv = useLive(() => liveFile<BrLive>('br.json').then(j => (j && (j.sgs || j.sidra) ? j : null)),
+    now => (releaseNear(cal?.events, now, ['BR'], 1, 40) ? 30000 : watcherNext(now)), [cal])
   const d = useMemo(() => {
-    if (!d0 || (!lv.data && !usLv.data)) return d0
+    if (!d0 || (!lv.data && !usLv.data && !brLv.data)) return d0
     const L = lv.data || { sgs: {} as Record<string, any[]>, focus: [] as any[], today: brt(Date.now()).day }
     const U = usLv.data || {}
     const series = (d0.series as any[]).map(s => L.sgs[s.id] ? { ...s, points: mergeSgs(s.points, L.sgs[s.id], L.today).points }
       : s.country === 'US' && Array.isArray(U[s.id]) ? { ...s, points: mergePoints(s.points, U[s.id]).points } : s)
+    const seriesBR = brLv.data ? econBrLive(series, brLv.data) : series
     // medianas: troca um indicador só quando a pesquisa ao vivo é mais nova que a publicada
     const old = (d0.focus || []) as any[], byInd = new Map<string, any[]>()
     for (const r of L.focus) byInd.set(r.indicator, [...(byInd.get(r.indicator) || []), r])
     const focus = FOCUS_IND.flatMap(ind => { const o = old.filter(r => r.indicator === ind), n = byInd.get(ind); return n && (!o.length || n[0].date > o[0].date) ? n : o })
-    return { ...d0, series, focus }
-  }, [d0, lv.data, usLv.data])
-  const econAt = Math.max(lv.at || 0, usLv.at || 0)
+    return { ...d0, series: seriesBR, focus }
+  }, [d0, lv.data, usLv.data, brLv.data])
+  const econAt = Math.max(lv.at || 0, usLv.at || 0, brLv.at || 0)
   const live: LiveInfo | null = econAt ? { kind: 'checked', at: econAt } : null
   const [sel, setSel] = useUrlState<string>('sel', 'SGS13522', Q.text(/^[\w.^-]{1,24}$/))
   const [more, setMore] = useState(false)

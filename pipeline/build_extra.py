@@ -179,7 +179,8 @@ SIDRA = [('pib_qq', 'PIB – variação trimestral (dessaz.)', '% t/t', 't/5932/
          ('pim', 'Produção industrial (PIM-PF) m/m dessaz.', '% m/m', 't/8888/n1/all/v/11601/p/last%2024/c544/129314'),
          ('pmc', 'Varejo restrito (PMC) m/m dessaz.', '% m/m', 't/8880/n1/all/v/11708/p/last%2024/c11046/56734'),
          ('pms', 'Volume de serviços (PMS) m/m dessaz.', '% m/m', 't/5906/n1/all/v/11623/p/last%2024/c11046/56726'),
-         ('ipca15', 'IPCA-15 – variação mensal', '% m/m', 't/3065/n1/all/v/355/p/last%2024')]
+         ('ipca15', 'IPCA-15 – variação mensal', '% m/m', 't/3065/n1/all/v/355/p/last%2024'),
+         ('ipca15_12m', 'IPCA-15 – acumulado 12 meses', '% 12m', 't/3065/n1/all/v/1120/p/last%2024')]
 
 def ecst():
     prev = load_prev('ecst.json') or {}

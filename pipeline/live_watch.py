@@ -11,6 +11,9 @@ Arquivos:
               e cotação com atraso de cada membro e do índice (a cada 3 min no pregão; uma vez por hora fora dele)
   fred.json   últimas observações das séries dos EUA do ECON (a cada 30 min, a cada 1 min perto de uma divulgação
               dos EUA na agenda; chave só no segredo do Actions)
+  br.json     divulgações oficiais do Brasil: últimas observações das séries do Banco Central (SGS) e do IBGE (SIDRA) que
+              ECON, ECST e ECO mostram (a cada 30 min; a cada 1 min de 1 min antes de uma divulgação do Brasil na agenda até
+              o valor novo aparecer, por até 40 min depois). Fonte que falha mantém o último valor publicado.
 
 Uso: python live_watch.py            (loop até o fim da janela ou QT_LIVE_MAX_S)
      python live_watch.py --once     (uma passada, útil para teste)
@@ -226,6 +229,131 @@ def agenda(state):
 def fred_every(state):
     return 60 if release_near(agenda(state), now()) else 1800
 
+
+# ---------------------------------------------------------------- divulgações oficiais do Brasil (br.json)
+# Séries do SGS (código, frequência) usadas por ECON/ECST e pelo realizado da ECO, e tabelas do SIDRA do ECST/ECO.
+BR_SGS = [(432, 'D'), (12, 'D'), (433, 'M'), (13522, 'M'), (7478, 'M'), (189, 'M'), (188, 'M'), (24369, 'M'), (24363, 'M'),
+          (4380, 'M'), (1, 'D'), (13762, 'M'), (5793, 'M'), (22707, 'M'), (3546, 'D'),
+          (7447, 'M'), (190, 'M'), (7456, 'M'), (24364, 'M')]  # 7478 = IPCA-15 mensal; 7447/190/7456/24364 = realizado da ECO
+BR_SIDRA = [('pib_qq', 't/5932/n1/all/v/6564/p/last%2012/c11255/90707'),
+            ('pib_aa', 't/5932/n1/all/v/6561/p/last%2012/c11255/90707'),
+            ('desemprego', 't/6381/n1/all/v/4099/p/last%2024'),
+            ('pim', 't/8888/n1/all/v/11601/p/last%2024/c544/129314'),
+            ('pmc', 't/8880/n1/all/v/11708/p/last%2024/c11046/56734'),
+            ('pms', 't/5906/n1/all/v/11623/p/last%2024/c11046/56726'),
+            ('ipca15', 't/3065/n1/all/v/355/p/last%2024'),
+            ('ipca15_12m', 't/3065/n1/all/v/1120/p/last%2024')]
+
+def parse_sgs_rows(rows, daily, today, n=6):
+    """Linhas do SGS [{'data':'dd/mm/aaaa','valor':'..'}] -> [[AAAA-MM-DD, valor]] em ordem, no máximo n.
+    A meta da Selic traz datas futuras até a próxima reunião: só até hoje. Diárias: só os últimos ~100 dias."""
+    out = []
+    for r in rows or []:
+        try:
+            d = dt.datetime.strptime(str(r['data']), '%d/%m/%Y').date()
+            v = float(str(r['valor']).replace(',', '.'))
+        except Exception: continue
+        if d > today or (daily and (today - d).days > 100): continue
+        out.append([d.isoformat(), v])
+    out.sort()
+    return out[-n:]
+
+def parse_sidra_rows(rows):
+    """Resposta do SIDRA (1ª linha = cabeçalho) -> [[código do período, rótulo, valor]]; mesmo formato do ecst.json."""
+    out = []
+    for r in (rows or [])[1:]:
+        try:
+            if r.get('V') in ('...', '-', 'X', '..', None) or not re.match(r'^\d{6}$', str(r.get('D3C', ''))): continue
+            out.append([r['D3C'], r.get('D3N') or '', round(float(str(r['V']).replace(',', '.')), 3)])
+        except Exception: continue
+    out.sort()
+    return out
+
+def _period_code(period):
+    """Período da agenda ECO ('12/2026', 'Q3/2026') -> código do SIDRA/SGS ('202612', '202603')."""
+    m = re.match(r'^(\d{2})/(\d{4})$', period or '')
+    if m: return m.group(2) + m.group(1)
+    m = re.match(r'^Q(\d)/(\d{4})$', period or '')
+    if m: return f'{m.group(2)}{int(m.group(1)):02d}'
+    return None
+
+def _ref_month(day, k):
+    y, m = day.year, day.month - k
+    while m <= 0: m += 12; y -= 1
+    return f'{y:04d}{m:02d}'
+
+def br_event_series(e):
+    """evento da agenda -> (grupo, id da série, período esperado em código AAAAMM/AAAAQQ)"""
+    sid, per = e.get('series'), e.get('period')
+    if sid in ('ipca15', 'desemprego', 'pim', 'pmc', 'pms', 'pib_qq'): return ('sidra', sid, _period_code(per))
+    if sid == 'ipca': return ('sgs', '433', _period_code(per))
+    if isinstance(sid, str) and sid.startswith('sgs:'):
+        code = sid[4:]
+        try: day = dt.date.fromisoformat(e['time'][:10])
+        except Exception: return None
+        if code == '24364': return ('sgs', code, _ref_month(day, 2))
+        return ('sgs', code, _period_code(per))
+    txt = f"{e.get('event_pt') or ''} {e.get('event') or ''}"
+    if re.search(r'\bINPC\b', txt): return ('sgs', '188', _period_code(per))
+    return None
+
+def _has_period(body, grp, sid, code):
+    for p in ((body or {}).get(grp) or {}).get(sid) or []:
+        c = p[0] if grp == 'sidra' else str(p[0])[:4] + str(p[0])[5:7]
+        if c == code: return True
+    return False
+
+def br_pending(events, t, body, before=1, after=40):
+    """Divulgações do Brasil com horário exato, de `before` min antes até `after` min depois, cujo valor novo ainda não
+    está em br.json. Sem série conhecida, conta como pendente até o fim da janela."""
+    out = []
+    for e in events or []:
+        if not isinstance(e, dict) or e.get('country') != 'BR' or e.get('allday') or e.get('time_approx'): continue
+        try: et = dt.datetime.fromisoformat(e['time'])
+        except Exception: continue
+        if not (et - dt.timedelta(minutes=before) <= t <= et + dt.timedelta(minutes=after)): continue
+        m = br_event_series(e)
+        if m and m[2] and _has_period(body, *m): continue
+        out.append(e)
+    return out
+
+def br_every(state):
+    return 60 if br_pending(agenda(state), now(), state['files'].get('br.json')) else 1800
+
+def task_br(state):
+    prev = state['files'].get('br.json') or {}
+    p_sgs, p_sidra = prev.get('sgs') or {}, prev.get('sidra') or {}
+    today = now().date()
+    sgs, sidra, ok = {}, {}, 0
+    def get_sgs(cf):
+        code, fq = cf
+        try:
+            if fq == 'D':
+                a = (today - dt.timedelta(days=100)).strftime('%d/%m/%Y')
+                u = f'https://api.bcb.gov.br/dados/serie/bcdata.sgs.{code}/dados?formato=json&dataInicial={a}&dataFinal={today.strftime("%d/%m/%Y")}'
+            else:
+                u = f'https://api.bcb.gov.br/dados/serie/bcdata.sgs.{code}/dados/ultimos/6?formato=json'
+            return parse_sgs_rows(http_get(u, timeout=20).json(), fq == 'D', today, 30 if fq == 'D' else 6)
+        except Exception as e:
+            print('  sgs', code, 'falhou', type(e).__name__); return None
+    def get_sidra(kp):
+        try: return parse_sidra_rows(http_get('https://apisidra.ibge.gov.br/values/' + kp[1], timeout=30).json())
+        except Exception as e:
+            print('  sidra', kp[0], 'falhou', type(e).__name__); return None
+    with ThreadPoolExecutor(6) as ex:
+        rs = dict(zip([c for c, _ in BR_SGS], ex.map(get_sgs, BR_SGS)))
+        rd = dict(zip([k for k, _ in BR_SIDRA], ex.map(get_sidra, BR_SIDRA)))
+    for c, _ in BR_SGS:
+        pts = rs.get(c)
+        if pts: sgs[str(c)] = pts; ok += 1
+        elif str(c) in p_sgs: sgs[str(c)] = p_sgs[str(c)]
+    for k, _ in BR_SIDRA:
+        pts = rd.get(k)
+        if pts: sidra[k] = pts; ok += 1
+        elif k in p_sidra: sidra[k] = p_sidra[k]
+    print(f'br: {ok}/{len(BR_SGS) + len(BR_SIDRA)} séries')
+    return {'sgs': sgs, 'sidra': sidra} if (sgs or sidra) else None
+
 # ---------------------------------------------------------------- fase 4: builds diários na hora certa
 # O agendamento deste repo atrasa horas; o watcher, que já está rodando, dispara o pages.yml nos horários do cron:
 #   manhã  — ter–sex a partir das 07:47 (sábado fica com o cron)
@@ -329,7 +457,7 @@ def task_mov(state):
             'quotes': {s: v for s, v in quotes.items() if s not in MOV_IDX}}
 
 # intervalo em segundos (número ou função do estado)
-TASKS = [('world.json', task_world, 300), ('news.json', task_news, 240), ('fred.json', task_fred, fred_every), ('dispatch.json', task_dispatch, 60), ('mov.json', task_mov, mov_every)]
+TASKS = [('world.json', task_world, 300), ('news.json', task_news, 240), ('fred.json', task_fred, fred_every), ('br.json', task_br, br_every), ('dispatch.json', task_dispatch, 60), ('mov.json', task_mov, mov_every)]
 
 # ---------------------------------------------------------------- publicação
 def git(*a, check=True, **kw): return subprocess.run(['git', '-C', OUT, *a], check=check, capture_output=True, text=True, **kw)
