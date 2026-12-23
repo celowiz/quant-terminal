@@ -146,35 +146,7 @@
 /* (kept for potential future use) */
 @keyframes bbCaretBlink { 0%, 100% { opacity: 1; } }
 
-/* Modern scrollbar styling for the function dropdown */
-.function-autocomplete-list {
-  scrollbar-width: thin; /* Firefox */
-  scrollbar-color: #3a3a3a #0b0b0b; /* thumb track */
-  scrollbar-gutter: stable both-edges;
-}
-
-.function-autocomplete-list::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-
-.function-autocomplete-list::-webkit-scrollbar-track {
-  background: #0b0b0b;
-}
-
-.function-autocomplete-list::-webkit-scrollbar-thumb {
-  background: #3a3a3a;
-  border-radius: 8px;
-  border: 2px solid #0b0b0b; /* creates gutter effect on dark bg */
-}
-
-.function-autocomplete-list::-webkit-scrollbar-thumb:hover {
-  background: #FFA028; /* accent on hover */
-}
-
-.function-autocomplete-list::-webkit-scrollbar-corner {
-  background: #0b0b0b;
-}
+/* Dropdown de funções: usa a barra de rolagem global (Opção C, fim do arquivo) */
 
 /* Estilização global para calendários de date inputs */
 input[type="date"]::-webkit-calendar-picker-indicator {
@@ -270,4 +242,45 @@ html[data-embed] body > footer { display: none !important; }
 /* desktop estreito (1024–1199px): controles do topo da EWAVE quebram em linhas (5A/10A/Máx não ficam cortados) */
 @media (min-width: 1024px) and (max-width: 1199px) {
   .fn-deskwrap { flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; padding-top: 4px; padding-bottom: 4px; min-width: 0; }
+}
+
+/* ===================== Barras de rolagem: Opção C — Retrô com Setas (10px, botões quadrados, sem radius) ===================== */
+/* aplicada a todas as páginas, tabelas, modais, dropdowns e painéis (vertical e horizontal) */
+:root { color-scheme: dark; }
+
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track { background: #101010; border-left: 1px solid #2a2a2a; }
+*::-webkit-scrollbar-track:horizontal { border-left: none; border-top: 1px solid #2a2a2a; }
+*::-webkit-scrollbar-thumb { background: #424242; border-radius: 0; border: 1px solid #2a2a2a; }
+*::-webkit-scrollbar-thumb:hover { background: #6e6e6e; }
+*::-webkit-scrollbar-thumb:active { background: #ff8c00; }
+*::-webkit-scrollbar-corner { background: #101010; }
+
+/* botões quadrados de seta nas pontas (um de cada lado; os botões duplos ficam ocultos) */
+*::-webkit-scrollbar-button:single-button {
+  display: block;
+  width: 10px;
+  height: 10px;
+  background-color: #1a1a1a;
+  border: 1px solid #303030;
+  border-radius: 0;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 6px 6px;
+}
+*::-webkit-scrollbar-button:start:increment,
+*::-webkit-scrollbar-button:end:decrement { display: none; }
+*::-webkit-scrollbar-button:vertical:decrement { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' viewBox='0 0 6 6'%3E%3Cpath fill='%23969696' d='M3 1 6 5H0z'/%3E%3C/svg%3E"); }
+*::-webkit-scrollbar-button:vertical:increment { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' viewBox='0 0 6 6'%3E%3Cpath fill='%23969696' d='M0 1h6L3 5z'/%3E%3C/svg%3E"); }
+*::-webkit-scrollbar-button:horizontal:decrement { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' viewBox='0 0 6 6'%3E%3Cpath fill='%23969696' d='M1 3 5 0v6z'/%3E%3C/svg%3E"); }
+*::-webkit-scrollbar-button:horizontal:increment { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' viewBox='0 0 6 6'%3E%3Cpath fill='%23969696' d='M5 3 1 0v6z'/%3E%3C/svg%3E"); }
+*::-webkit-scrollbar-button:vertical:decrement:hover { background-color: #242424; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' viewBox='0 0 6 6'%3E%3Cpath fill='%23ff8c00' d='M3 1 6 5H0z'/%3E%3C/svg%3E"); }
+*::-webkit-scrollbar-button:vertical:increment:hover { background-color: #242424; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' viewBox='0 0 6 6'%3E%3Cpath fill='%23ff8c00' d='M0 1h6L3 5z'/%3E%3C/svg%3E"); }
+*::-webkit-scrollbar-button:horizontal:decrement:hover { background-color: #242424; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' viewBox='0 0 6 6'%3E%3Cpath fill='%23ff8c00' d='M1 3 5 0v6z'/%3E%3C/svg%3E"); }
+*::-webkit-scrollbar-button:horizontal:increment:hover { background-color: #242424; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' viewBox='0 0 6 6'%3E%3Cpath fill='%23ff8c00' d='M5 3 1 0v6z'/%3E%3C/svg%3E"); }
+
+/* Firefox (sem ::-webkit-scrollbar): fallback escuro. No Chromium 121+ scrollbar-width/scrollbar-color
+   desativam os pseudo-elementos ::-webkit-scrollbar, por isso ficam restritos a quem não os suporta. */
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-color: #424242 #101010; scrollbar-width: thin; }
 }
