@@ -407,19 +407,20 @@ export default function DidiChartImpl({
   const badgeStyle = (top: number): React.CSSProperties => ({
     position: 'absolute',
     top: top + 3,
-    left: 6,
-    right: 68,
+    left: active ? 6 : 4,
+    right: active ? 68 : 54,
     zIndex: 3,
     pointerEvents: 'none',
     fontFamily: MONO,
-    fontSize: 10.5,
-    lineHeight: '14px',
+    fontSize: active ? 10.5 : 9.5,
+    lineHeight: active ? '14px' : '13px',
     display: 'flex',
     flexWrap: 'wrap',
-    gap: '2px 10px',
-    padding: '1px 5px',
+    gap: active ? '2px 10px' : '1px 6px',
+    padding: active ? '1px 5px' : '1px 4px',
     background: tc('rgba(16,16,16,0.72)'),
     borderRadius: 2,
+    whiteSpace: 'nowrap',
   })
 
   const trixSigLbl = (isPt ? 'MME' : 'EMA') + '(' + trixSig + ')'
