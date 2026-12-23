@@ -200,3 +200,29 @@ test('page_view keeps the normalized path and does not set campaign/referrer fie
   assert.equal(pv.page_path, '/quant-terminal/OMON')
   for (const k of GA_RESERVED_ATTRIBUTION) assert.ok(!(k in pv))
 })
+
+test('page_view page_location keeps the query string (UTMs) on the normalized path', () => {
+  const w = fakeWin({ search: '?utm_source=x&utm_medium=social&utm_campaign=2026-12-18-setor-externo' })
+  w.location.pathname = '/quant-terminal/omon/'
+  A.trackRouteLoad({ functionCode: 'OMON', ticker: '' }, w)
+  const pv = events(w, 'page_view')[0][2]
+  assert.equal(pv.page_path, '/quant-terminal/OMON')
+  assert.equal(pv.page_location, 'https://celowiz.github.io/quant-terminal/OMON?utm_source=x&utm_medium=social&utm_campaign=2026-12-18-setor-externo')
+  assert.ok(pv.page_location.length > 100, 'page_location is not clipped at the 100-char param limit')
+})
+
+test('page_view without query keeps the plain normalized location', () => {
+  const p = A.buildPageViewParams({ functionCode: 'gpc', ticker: 'PETR4', origin: 'https://celowiz.github.io', search: '' })
+  assert.equal(p.page_location, 'https://celowiz.github.io/quant-terminal/GPC')
+  assert.equal(A.buildPageViewParams({ functionCode: 'gpc', origin: 'https://celowiz.github.io', search: '?' }).page_location, 'https://celowiz.github.io/quant-terminal/GPC')
+})
+
+test('over-long query keeps at least the utm_* params; other params still clip at 100', () => {
+  const long = '?m=' + 'a'.repeat(1200) + '&utm_source=x&utm_medium=social&utm_campaign=c1'
+  const p = A.buildPageViewParams({ functionCode: 'popt', origin: 'https://celowiz.github.io', search: long })
+  assert.equal(p.page_location, 'https://celowiz.github.io/quant-terminal/POPT?utm_source=x&utm_medium=social&utm_campaign=c1')
+  const mid = '?p=' + 'b'.repeat(150)
+  assert.equal(A.buildPageViewParams({ functionCode: 'popt', origin: 'https://celowiz.github.io', search: mid }).page_location,
+    'https://celowiz.github.io/quant-terminal/POPT' + mid, 'queries above 100 chars but within 1000 are kept whole')
+  assert.equal(A.sanitizeParams({ link_url: 'x'.repeat(150) }).link_url.length, 100)
+})
