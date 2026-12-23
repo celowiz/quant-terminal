@@ -115,6 +115,7 @@ Estado puramente visual e momentâneo (hover, tooltips, "ver mais", gavetas e mo
 | FWCV | /fwcv/ | curva | n | `m` BR/US/EU |
 | VAR | /var/ | carteira, confiança, horizonte, janela, valor | n | `x` ATIVO:peso,… · `c` · `h` · `p` · `v` |
 | FRNT | /frnt/ | carteira, janela, carteira escolhida | n | `x` · `p` · `k` ms/mv/eq |
+| POPT | /popt/ | ativos (3–15), horizonte, modelo, taxa livre de risco, benchmark, painel inferior | n | `t` · `p` 1A/2A/3A/5A · `m` ms/mv/rp/eq · `rf` · `bm` · `v` perf/corr |
 | BTST | /btst/ | ativo, regra, parâmetros, custo, período, caixa | n | `a` · `r` sma/mom · `f` · `s` · `lb` · `bp` · `p` · `cx` cdi/zero |
 | SVOL | /svol/ | ativo selecionado | n | `sel` |
 

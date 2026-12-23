@@ -99,6 +99,7 @@ export const FUNCTION_LIST: FunctionItem[] = [
   { code: 'FWCV', desc: 'Forward Curves (BR/US/EU)', pt: 'Curvas a termo (BR/EUA/euro)', cat: 'rates' },
   { code: 'VAR', desc: 'Portfolio Value at Risk', pt: 'Valor em risco da carteira', cat: 'tools' },
   { code: 'FRNT', desc: 'Efficient Frontier', pt: 'Fronteira eficiente', cat: 'tools' },
+  { code: 'POPT', desc: 'Portfolio Optimizer', pt: 'Otimizador de carteira', cat: 'tools' },
   { code: 'BTST', desc: 'Strategy Backtest', pt: 'Backtest de estratégias', cat: 'tools' },
   { code: 'SVOL', desc: 'Implied vs Realized Volatility', pt: 'Volatilidade implícita × realizada', cat: 'equity' },
 ]
