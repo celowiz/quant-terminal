@@ -3,6 +3,7 @@ indicadores econômicos (ECON), CDI (CDIE) e renda fixa mundial (WFI).
 Fontes: B3 (carteira teórica do IBOV), Yahoo Finance (yfinance), BCB SGS/Olinda (PTAX, Focus), FRED."""
 import io, json, datetime as dt, base64
 import pandas as pd, yfinance as yf
+import nhs_regions
 from common import save, get, get_json, load_prev, clean, step, now_iso, today_brt, fred_csv
 
 TODAY = today_brt()
@@ -211,7 +212,15 @@ def econ():
                 if r['Data'] == d0: focus.append({'indicator': ind, 'date': d0, 'year': r['DataReferencia'], 'median': r['Mediana'], 'mean': r['Media'], 'n': r['numeroRespondentes']})
         except Exception as e: print('focus', ind, e)
     if not focus: focus = (load_prev('econ.json') or {}).get('focus', [])
-    save('econ.json', {'generated_at': now_iso(), 'source': 'BCB SGS; BCB Focus (Expectativas, API Olinda); FRED – Federal Reserve Bank of St. Louis', 'series': items, 'focus': focus})
+    # detalhamento por região das vendas de casas novas dos EUA (ECON, série HSN1F): últimos 15 anos do arquivo histórico oficial
+    regions = None
+    try:
+        regions = {'HSN1F': nhs_regions.parse_xlsx(get(nhs_regions.URL).content, years=15)}
+    except Exception as e:
+        print('econ regiões casas novas', e)
+        regions = (load_prev('econ.json') or {}).get('regions')
+    save('econ.json', {'generated_at': now_iso(), 'source': 'BCB SGS; BCB Focus (Expectativas, API Olinda); FRED – Federal Reserve Bank of St. Louis; Census Bureau – new residential sales (regional)', 'series': items, 'focus': focus,
+                       **({'regions': regions} if regions else {})})
 
 def wfi():
     curve_ids = ['DGS1MO', 'DGS3MO', 'DGS6MO', 'DGS1', 'DGS2', 'DGS3', 'DGS5', 'DGS7', 'DGS10', 'DGS20', 'DGS30']

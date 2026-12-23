@@ -214,7 +214,19 @@ def task_fred(state):
             if sid in prev: series[sid] = prev[sid]
         time.sleep(0.3)
     print(f'fred: {len(series)}/{len(ids)}')
-    return {'series': series} if series else None
+    out = {'series': series} if series else None
+    # vendas de casas novas por região: últimos meses do arquivo histórico oficial (atualizado na divulgação)
+    prev_reg = ((state['files'].get('fred.json') or {}).get('regions') or {}).get('HSN1F')
+    reg = None
+    try:
+        import nhs_regions
+        reg = nhs_regions.tail_regions(nhs_regions.parse_xlsx(http_get(nhs_regions.URL, timeout=30).content), 6)
+    except Exception as e:
+        print('  regiões casas novas falhou', type(e).__name__); reg = prev_reg
+    if reg:
+        out = out or {'series': {}}
+        out['regions'] = {'HSN1F': reg}
+    return out
 
 def release_near(events, t, countries=('US',), before=2, after=40):
     """Modo rápido da agenda: há divulgação com horário exato dos países pedidos entre `before` min antes e `after` min depois?"""

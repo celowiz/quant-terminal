@@ -53,6 +53,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             pipeline/live_watch.py
+            pipeline/nhs_regions.py
             pipeline/live_gate.sh
             pipeline/live_chain.sh
           sparse-checkout-cone-mode: false
