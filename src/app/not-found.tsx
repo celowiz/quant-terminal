@@ -49,6 +49,7 @@ const VIEWS: Record<string, V> = {
   TRA: dynamic(() => import('./tra/[ticker]/View'), { ssr: false }) as V,
   VAL: dynamic(() => import('./val/[ticker]/View'), { ssr: false }) as V,
   VOL: dynamic(() => import('./vol/[ticker]/View'), { ssr: false }) as V,
+  VCONE: dynamic(() => import('./vcone/[ticker]/View'), { ssr: false }) as V,
 }
 const KNOWN = new Set(TICKERS.map(m => m.ticker.toUpperCase()))
 

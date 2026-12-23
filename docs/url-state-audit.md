@@ -63,6 +63,7 @@ Estado puramente visual e momentâneo (hover, tooltips, "ver mais", gavetas e mo
 | SPLIT | /split/[t]/ | — (sem controles) | — | — |
 | BETA | /beta/[t]/ | benchmark, frequência, anos, aba | n | `vs` · `b` w/d · `y` · `t` |
 | VOL | /vol/[t]/ | período | n | `p` |
+| VCONE | /vcone/[t]/ | horizonte, estimador, janela ativa | n | `h` 2A/5A/10A/MAX · `e` cc/pk/gk · `w` 10/21/63/126/252 |
 | HS | /hs/[t]/ | ativo comparado, modo, período | n | `vs` · `m` ratio/spread · `p` |
 | HRA | /hra/[t]/ | variável X, frequência, período | n | `vs` · `b` · `p` |
 | MRR | /mrr/[t]/ | aba, período | n | `t` · `p` |

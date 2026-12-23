@@ -3,7 +3,7 @@
  *  Textos EN/PT por tela (L(en, pt)); dados só de fontes oficiais abertas, gerados por pipeline/build_fns2.py. */
 import React, { useMemo } from 'react'
 import FnChart from '@/components/fn/FnChart'
-import { C, MONO, useJSON, FnScreen, Panel, Grid, Btns, Field, KV, useFitH, inputCls, inputStyle } from '@/components/fn/kit'
+import { C, MONO, useJSON, FnScreen, Panel, Grid, Btns, Field, KV, inputCls, inputStyle } from '@/components/fn/kit'
 import { n, sn, pc, cl, dUS, bigE, Kpis, Loading2 } from './fn11util'
 import { lang } from '@/lib/settings'
 import { useUrlState, Q } from '../../hooks/useUrlState'
@@ -103,7 +103,6 @@ function Wbar({ w, max }: { w: number; max: number }) {
 export function F13View() {
   const { data: d, err } = useJSON<any>('13f.json')
   const [mi, setMi] = useUrlState('g', 'Berkshire Hathaway', Q.text()), [mode, setMode] = useUrlState('m', 'hold', Q.oneOf(['hold', 'cons']))
-  const posH = useFitH(276, 140)
   if (!d) return <FnScreen code="13F" title="13F Manager Holdings"><Loading2 err={err} /></FnScreen>
   const MS = d.managers as any[]
   const m = MS.find(x => x.name === mi) || MS[0]
@@ -137,7 +136,7 @@ export function F13View() {
         </Panel>
         {mode === 'hold' ? <div className="min-w-0 flex flex-col gap-2">
           <Panel title={L(`${m.name} · top ${m.positions.length} positions · ${st(m)} · vs ${m.prev_period ? dUS(m.prev_period) : '—'}`, `${m.name} · ${m.positions.length} maiores posições · ${st(m)} · vs ${m.prev_period ? dUS(m.prev_period) : '—'}`)}>
-            <Grid maxH={posH} rows={m.positions} cols={[
+            <Grid maxH={m.sold.length ? 300 : 420} rows={m.positions} cols={[
               { k: 'issuer', label: L('Security', 'Papel'), fmt: (_, r: any) => sec(r), color: (_, r: any) => r.pc ? C.cyan : C.white, w: '190px' },
               { k: 'cls', label: L('Class', 'Classe'), color: () => C.muted, w: '80px' },
               { k: 'value', label: L('Value', 'Valor'), align: 'r', fmt: x => `$${bigE(x, 2)}` },

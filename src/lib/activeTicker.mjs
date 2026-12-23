@@ -6,7 +6,7 @@ import { isTicker } from './safe.mjs'
 export const TICKER_FUNCTIONS = [
   'GP', 'GPL', 'GPC', 'GIP', 'GR', 'MACD', 'RSI', 'SEAG', 'SEAH', 'EWAVE', 'DIDI', 'BACK',
   'DES', 'CN', 'CF', 'FUND', 'FA', 'VAL', 'RV', 'HDS', 'OMON', 'OVME', 'EVTS',
-  'HP', 'TRA', 'COMP', 'DY', 'DVD', 'SPLIT', 'BETA', 'VOL', 'HS', 'HRA', 'MRR',
+  'HP', 'TRA', 'COMP', 'DY', 'DVD', 'SPLIT', 'BETA', 'VOL', 'VCONE', 'HS', 'HRA', 'MRR',
   'DCF', 'OSA', 'IVS',
 ]
 

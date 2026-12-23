@@ -123,7 +123,13 @@ export function FitArea({ children, className = '' }: { children: React.ReactNod
     if (!o || !n) return
     if (!desktop) { setS(1); setOv(false); return }
     let raf = 0
-    const fits = (x: number) => { sRef.current = x; flushSync(() => setS(x)); return n.getBoundingClientRect().height <= o.clientHeight + 0.5 }
+    const fits = (x: number) => {
+      sRef.current = x
+      flushSync(() => setS(x))
+      const cs = getComputedStyle(o)
+      const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0)
+      return n.getBoundingClientRect().height <= o.clientHeight - padY + 0.5 && o.scrollHeight <= o.clientHeight + 1
+    }
     const run = () => {
       if (busy.current) return
       const nh = Math.round(n.getBoundingClientRect().height), oh = o.clientHeight, w = o.clientWidth
