@@ -1,6 +1,8 @@
 export const GA_MEASUREMENT_ID: string
 export const CONTENT_GROUP: string
 export const MAX_PARAM_LEN: number
+export const PAGE_LOCATION_MAX_LEN: number
+export function campaignSafeSearch(search: string, maxLen?: number): string
 export const NAV_INTENT_KEY: string
 export type FunctionSource = 'command' | 'list' | 'url'
 export type ShareMethod = 'link' | 'image' | 'image_download'
@@ -15,7 +17,7 @@ export function sanitizeParams(params?: Record<string, unknown>): Params
 export function parseRoute(pathname: string, basePath?: string): Route
 export function buildPagePath(functionCode: string, basePath?: string): string
 export function buildPageTitle(functionCode: string, ticker?: string): string
-export function buildPageViewParams(a: { functionCode: string; ticker?: string; basePath?: string; origin?: string }): Params
+export function buildPageViewParams(a: { functionCode: string; ticker?: string; basePath?: string; origin?: string; search?: string }): Params
 export function buildFunctionOpenParams(a: { functionCode: string; ticker?: string; source?: FunctionSource }): Params
 export function buildTickerSelectParams(a: { ticker: string; functionCode?: string }): Params
 export function buildSettingsChangeParams(setting: SettingName, value?: string): Params | null

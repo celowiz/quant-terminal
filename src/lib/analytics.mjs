@@ -9,6 +9,7 @@
 export const GA_MEASUREMENT_ID = 'G-QCBFGR39WG'
 export const CONTENT_GROUP = 'quant-terminal'
 export const MAX_PARAM_LEN = 100
+export const PAGE_LOCATION_MAX_LEN = 1000 // limite do GA4 para page_location
 export const NAV_INTENT_KEY = 'qt.ga.nav'
 const GTAG_SCRIPT_ID = 'ga-gtag'
 export const FUNCTION_SOURCES = ['command', 'list', 'url']
@@ -30,7 +31,7 @@ export function sanitizeParams(params = {}) {
   const out = {}
   for (const [k, v] of Object.entries(params || {})) {
     if (v == null || v === '') continue
-    if (typeof v === 'string') out[k] = v.slice(0, MAX_PARAM_LEN)
+    if (typeof v === 'string') out[k] = v.slice(0, k === 'page_location' ? PAGE_LOCATION_MAX_LEN : MAX_PARAM_LEN)
     else if (typeof v === 'number') { if (Number.isFinite(v)) out[k] = v }
     else if (typeof v === 'boolean') out[k] = v
   }
@@ -55,11 +56,26 @@ export function buildPageTitle(functionCode, ticker) {
   return ticker ? `${fc} · ${ticker}` : fc
 }
 
-export function buildPageViewParams({ functionCode, ticker, basePath = '/quant-terminal', origin = '' }) {
+/** query da página; se não couber no limite, mantém só utm_* (e gclid/dclid) para não perder a campanha */
+export function campaignSafeSearch(search, maxLen = PAGE_LOCATION_MAX_LEN) {
+  const s = String(search || '')
+  if (!s || s === '?') return ''
+  if (s.length <= maxLen) return s
+  try {
+    const keep = new URLSearchParams()
+    for (const [k, v] of new URLSearchParams(s.replace(/^\?/, ''))) if (/^utm_/i.test(k) || /^(gclid|dclid|gclsrc)$/i.test(k)) keep.append(k, v)
+    const q = keep.toString()
+    return q && q.length + 1 <= maxLen ? '?' + q : ''
+  } catch { return '' }
+}
+
+export function buildPageViewParams({ functionCode, ticker, basePath = '/quant-terminal', origin = '', search = '' }) {
   const page_path = buildPagePath(functionCode, basePath)
+  // page_location mantém a query (utm_*): sem ela o GA4 não vê a campanha neste page_view
+  const page_location = origin ? origin + page_path + campaignSafeSearch(search, Math.max(0, PAGE_LOCATION_MAX_LEN - origin.length - page_path.length)) : undefined
   return sanitizeParams({
     page_path,
-    page_location: origin ? `${origin}${page_path}` : undefined,
+    page_location,
     page_title: buildPageTitle(functionCode, ticker),
     function_code: String(functionCode || 'HOME').toUpperCase(),
     ticker: ticker || undefined,
@@ -162,7 +178,7 @@ export function trackEvent(name, params = {}, win = defaultWindow()) {
 /** page_view virtual, no máximo uma vez por rota (SettingsRoot/StrictMode montam efeitos de novo) */
 export function trackPageView(route, win = defaultWindow()) {
   if (!win) return false
-  const params = buildPageViewParams({ ...route, origin: win.location?.origin || '' })
+  const params = buildPageViewParams({ ...route, origin: win.location?.origin || '', search: win.location?.search || '' })
   const key = `${params.page_path}|${params.page_title}`
   if (win.__qtLastPageView === key) return false
   win.__qtLastPageView = key
