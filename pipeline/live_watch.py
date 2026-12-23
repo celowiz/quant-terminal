@@ -9,7 +9,7 @@ Arquivos:
   dispatch.json  dia do último disparo dos builds diários (manhã/noite) — ver fase 4 abaixo
   mov.json    MOV ao vivo: carteira do dia (peso no fechamento anterior) dos índices IBOV, IBrX-100, IBrX-50, SMLL e IDIV
               e cotação com atraso de cada membro e do índice (a cada 3 min no pregão; uma vez por hora fora dele)
-  fred.json   últimas observações das séries dos EUA do ECON (a cada 30 min, a cada 1 min perto de uma divulgação
+  fred.json   últimas observações das séries dos EUA do ECON e das que a ECO acompanha (a cada 30 min, a cada 1 min perto de uma divulgação
               dos EUA na agenda; chave só no segredo do Actions)
   br.json     divulgações oficiais do Brasil: últimas observações das séries do Banco Central (SGS) e do IBGE (SIDRA) que
               ECON, ECST e ECO mostram (a cada 30 min; a cada 1 min de 1 min antes de uma divulgação do Brasil na agenda até
@@ -186,27 +186,34 @@ def task_news(state):
     print(f'news: {len(out)} itens; falharam: {failed or "nenhuma"}')
     return {'items': out[:150]} if out else None
 
+# séries dos EUA que a ECO acompanha (realizado e anterior), além das do ECON: precisam de histórico para as
+# transformações (var. mensal, 12 meses, trimestral) — por isso mais observações que as 3 do ECON.
+FRED_ECO = {'A191RL1Q225SBEA': 8, 'PCEPILFE': 16, 'BOPGSTB': 4, 'RSAFS': 4, 'HOUST': 4, 'HSN1F': 4, 'DGORDER': 4, 'TTLCONS': 4,
+            'ICSA': 6, 'INDPRO': 4, 'ECIALLCIV': 4, 'CPIAUCSL': 16, 'PAYEMS': 4, 'UNRATE': 4}
+
 def task_fred(state):
     key = os.environ.get('FRED_API_KEY', '').strip()
     if not key: return None
     if 'fred_ids' not in state:
         try: state['fred_ids'] = [s['id'] for s in http_get(f'{PAGES}/econ.json').json().get('series', []) if s.get('country') == 'US']
         except Exception as e: print('econ.json (lista) falhou', e); return None
+    ids = list(dict.fromkeys([i for i in state['fred_ids'] if isinstance(i, str)] + list(FRED_ECO)))
     prev = (state['files'].get('fred.json') or {}).get('series') or {}
     series = {}
-    for sid in state['fred_ids']:
+    for sid in ids:
         if not re.match(r'^[A-Z0-9]{2,20}$', sid): continue
+        n = max(3, FRED_ECO.get(sid, 3))
         try:
             j = http_get('https://api.stlouisfed.org/fred/series/observations', params={
-                'series_id': sid, 'api_key': key, 'file_type': 'json', 'sort_order': 'desc', 'limit': 5}).json()
-            pts = parse_fred(j)
+                'series_id': sid, 'api_key': key, 'file_type': 'json', 'sort_order': 'desc', 'limit': n + 2}).json()
+            pts = parse_fred(j, n)
             if pts: series[sid] = pts
             elif sid in prev: series[sid] = prev[sid]
         except Exception as e:
             print(' ', sid, 'falhou', type(e).__name__)  # nunca imprime a URL (tem a chave)
             if sid in prev: series[sid] = prev[sid]
         time.sleep(0.3)
-    print(f'fred: {len(series)}/{len(state["fred_ids"])}')
+    print(f'fred: {len(series)}/{len(ids)}')
     return {'series': series} if series else None
 
 def release_near(events, t, countries=('US',), before=2, after=40):

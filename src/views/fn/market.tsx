@@ -16,6 +16,7 @@ import { safeUrl, readStoredJSON, validPortfolio, validLocalAlerts } from '../..
 import { useLive, feedLive, sgsLive, focusLive, ptaxLive, liveFile, useWorldLive, watcherNext, type FeedItem } from '../../lib/liveFetch'
 import { mergeNews, mergeSgs, mergePoints, releaseNear, brt, applyQuote, quoteFresh, quotesBadge, type LiveInfo, type WQuote } from '../../lib/live.mjs'
 import { econBrLive } from '../../lib/brLive.mjs'
+import { econUsAdd } from '../../lib/usLive.mjs'
 import { useUrlState, readUrlParam, writeUrlParams, Q } from '../../hooks/useUrlState'
 
 const lastIdx = (a: (number | null)[]) => { let i = a.length - 1; while (i >= 0 && a[i] == null) i--; return i }
@@ -250,6 +251,7 @@ const ECON_LAB: Record<string, [string, string, string, string]> = {
   UNRATE: ['US unemployment rate', 'Desemprego nos EUA', '%', '%'],
   PAYEMS: ['Nonfarm payrolls', 'Folha não agrícola', 'thousands', 'milhares'],
   GDPC1: ['US real GDP', 'PIB real dos EUA', 'US$ billions (2017)', 'US$ bilhões (2017)'],
+  HSN1F: ['US new home sales (annualized)', 'Vendas de casas novas dos EUA (anualizado)', 'thousands', 'milhares'],
   DGS10: ['10-year Treasury yield', 'Treasury de 10 anos', '%', '%'],
   T10Y2Y: ['10-year minus 2-year spread', 'Spread 10 anos − 2 anos', 'pp', 'p.p.'],
   DCOILBRENTEU: ['Brent crude', 'Petróleo Brent', 'US$/barrel', 'US$/barril'],
@@ -262,6 +264,7 @@ const econName = (id: string, fallback?: string) => { const L = ECON_LAB[id]; re
 const econUnit = (id: string, fallback?: string) => { const L = ECON_LAB[id]; return L ? eL(L[2], L[3]) : (fallback || '—') }
 const econFocus = (ind: string) => { const L = ECON_FOCUS[ind]; return L ? eL(L[0], L[1]) : ind }
 const FOCUS_IND = ['IPCA', 'Selic', 'PIB Total', 'Câmbio', 'IGP-M']
+const ECON_US_ADD = { HSN1F: { name: 'US new home sales (annualized)', unit: 'thousands', freq: 'M', after: 'GDPC1' } }
 type BrLive = { sgs?: Record<string, [string, number][]>; sidra?: Record<string, [string, string, number][]> }
 /** cadência ao vivo do ECON: dias úteis 08:00–19:00 a cada 5 min; segunda 08:00–09:30 (pesquisa de expectativas) a cada 2 min; fora disso só ao abrir */
 export const econNext = (now: number) => { const t = brt(now); if (t.dow < 1 || t.dow > 5) return null; if (t.dow === 1 && t.min >= 480 && t.min <= 570) return 120000; return t.min >= 480 && t.min <= 1140 ? 300000 : null }
@@ -296,11 +299,12 @@ export function ECONView() {
     const series = (d0.series as any[]).map(s => L.sgs[s.id] ? { ...s, points: mergeSgs(s.points, L.sgs[s.id], L.today).points }
       : s.country === 'US' && Array.isArray(U[s.id]) ? { ...s, points: mergePoints(s.points, U[s.id]).points } : s)
     const seriesBR = brLv.data ? econBrLive(series, brLv.data) : series
+    const seriesUS = econUsAdd(seriesBR, usLv.data, ECON_US_ADD)
     // medianas: troca um indicador só quando a pesquisa ao vivo é mais nova que a publicada
     const old = (d0.focus || []) as any[], byInd = new Map<string, any[]>()
     for (const r of L.focus) byInd.set(r.indicator, [...(byInd.get(r.indicator) || []), r])
     const focus = FOCUS_IND.flatMap(ind => { const o = old.filter(r => r.indicator === ind), n = byInd.get(ind); return n && (!o.length || n[0].date > o[0].date) ? n : o })
-    return { ...d0, series: seriesBR, focus }
+    return { ...d0, series: seriesUS, focus }
   }, [d0, lv.data, usLv.data, brLv.data])
   const econAt = Math.max(lv.at || 0, usLv.at || 0, brLv.at || 0)
   const live: LiveInfo | null = econAt ? { kind: 'checked', at: econAt } : null

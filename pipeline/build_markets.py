@@ -155,7 +155,7 @@ ECON_BR = [
     (3546, 'Reservas internacionais', 'US$ mi', 'D', None),
 ]
 ECON_US = [('FEDFUNDS', 'Fed Funds efetiva', '%', 'M'), ('CPIAUCSL', 'CPI EUA (índice)', 'índice', 'M'), ('UNRATE', 'Desemprego EUA', '%', 'M'),
-           ('PAYEMS', 'Payroll (emprego não agrícola)', 'mil', 'M'), ('GDPC1', 'PIB real EUA', 'US$ bi 2017', 'Q'), ('DGS10', 'Treasury 10 anos', '%', 'D'),
+           ('PAYEMS', 'Payroll (emprego não agrícola)', 'mil', 'M'), ('GDPC1', 'PIB real EUA', 'US$ bi 2017', 'Q'), ('HSN1F', 'Vendas de casas novas EUA (anualizado)', 'mil', 'M'), ('DGS10', 'Treasury 10 anos', '%', 'D'),
            ('T10Y2Y', 'Spread 10a–2a', 'p.p.', 'D'), ('DCOILBRENTEU', 'Petróleo Brent', 'US$/bbl', 'D')]
 
 def econ():
