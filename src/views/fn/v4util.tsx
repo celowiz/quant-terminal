@@ -2,7 +2,7 @@
 import { tc } from '../../lib/themeRuntime'
 /** Utilidades compartilhadas pelas funções da v4 (CSV, datas numéricas, mapa de calor, barras). */
 import React from 'react'
-import { C, nf } from '@/components/fn/kit'
+import { C, nf, useFit, useFitH } from '@/components/fn/kit'
 import { getSettings } from '@/lib/settings'
 import { en } from '@/lib/enText'
 
@@ -65,15 +65,16 @@ export function VertexBars({ labels, groups, height = 150, fmt = v => nf(v, 0) }
   const all = groups.flatMap(g => g.values).filter((v): v is number => v != null && isFinite(v))
   const pos = Math.max(0, ...all), neg = Math.max(0, ...all.map(v => -v))
   const span = Math.max(1e-9, pos + neg), zero = pos / span // fração da altura acima do zero
+  const fitH = useFitH(height, 110), { active } = useFit()
+  const H = active ? fitH : height
   const op = [1, 0.62, 0.42, 0.28]
-  const plotH = height - 34
   return (
-    <div className="text-[11px] select-none" style={{ height }} data-vertex-bars>
-      <div className="flex items-center gap-3 pb-1" style={{ color: C.muted }}>
+    <div className="text-[11px] select-none flex flex-col" style={{ height: H }} data-vertex-bars>
+      <div className="flex items-center gap-3 pb-1 shrink-0" style={{ color: C.muted }}>
         <span style={{ color: C.amber }}>Δ (bp) by vertex</span>
         {groups.map((g, i) => <span key={g.name} className="flex items-center gap-1"><i className="inline-block w-3 h-2" style={{ background: C.up, opacity: op[i] ?? 0.3 }} />{g.name}</span>)}
       </div>
-      <div className="relative flex items-stretch gap-[2px] border-b border-t" style={{ height: plotH, borderColor: tc('#1f1f1f') }}>
+      <div className="relative flex-1 min-h-0 flex items-stretch gap-[2px] border-b border-t" style={{ borderColor: tc('#1f1f1f') }}>
         <div className="absolute left-0 right-0" style={{ top: `${zero * 100}%`, height: 1, background: tc('#555') }} />
         {labels.map((l, j) => (
           <div key={l + j} className="relative flex-1 flex items-stretch justify-center gap-[1px] min-w-0">
@@ -88,8 +89,8 @@ export function VertexBars({ labels, groups, height = 150, fmt = v => nf(v, 0) }
           </div>
         ))}
       </div>
-      <div className="flex gap-[2px] pt-[2px]" style={{ color: C.muted }}>
-        {labels.map((l, j) => <div key={l + j} className="relative flex-1 min-w-0 h-[14px]">{j % Math.max(1, Math.ceil(labels.length / 12)) === 0 && <span className="absolute left-1/2 -translate-x-1/2 whitespace-nowrap">{l}</span>}</div>)}
+      <div className="flex gap-[2px] pt-[2px] shrink-0 leading-[14px]" style={{ color: C.muted }}>
+        {labels.map((l, j) => <div key={l + j} className="relative flex-1 min-w-0 h-[14px]">{j % Math.max(1, Math.ceil(labels.length / 12)) === 0 && <span className={`absolute whitespace-nowrap ${j === 0 ? 'left-0' : 'left-1/2 -translate-x-1/2'}`}>{l}</span>}</div>)}
       </div>
     </div>
   )
