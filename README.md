@@ -182,7 +182,7 @@ legacy/           código original (backend FastAPI/Prefect + frontend React), m
 
 ---
 
-Criado e desenvolvido por Marcelo Wizenberg. © 2025 Marcelo Wizenberg. Todos os direitos reservados.
+Criado e desenvolvido por Marcelo Wizenberg. © 2027 Marcelo Wizenberg. Todos os direitos reservados.
 
 ## Universo de ativos e funções
 
