@@ -20,6 +20,7 @@ export const LIVE_HOSTS = [
   'https://raw.githubusercontent.com',   // arquivos pequenos do watcher (branch live do próprio repositório)
   'https://api.github.com',              // pulso: sha do último commit do branch live
   'https://api.bls.gov',                 // CPI, payroll e desemprego dos EUA no dia da divulgação
+  'https://api.hyperliquid.xyz',         // perpétuos cripto e HIP-3 (cotações, velas e funding)
 ]
 
 export function inlineScriptHashes(html) {
