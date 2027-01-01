@@ -82,6 +82,7 @@ export const FUNCTION_LIST: FunctionItem[] = [
   { code: 'USMM', desc: 'US Money Market (SOFR/EFFR)', pt: 'Mercado monetário dos EUA (SOFR/EFFR)', cat: 'rates' },
   { code: 'CBR', desc: 'Central Bank Rates', pt: 'Juros dos bancos centrais', cat: 'macro' },
   { code: 'CRYP', desc: 'Crypto Monitor', pt: 'Monitor de criptomoedas', cat: 'fxcmd' },
+  { code: 'HYPE', desc: 'Hyperliquid Perpetuals', pt: 'Perpétuos Hyperliquid', cat: 'fxcmd' },
   { code: 'DRSK', desc: 'Default Risk (Merton DD)', pt: 'Risco de default (DD de Merton)', cat: 'equity' },
   { code: 'MEMB', desc: 'Index Members (Ibovespa)', pt: 'Composição do Ibovespa', cat: 'equity' },
   { code: 'EVTS', desc: 'Events on Chart', pt: 'Eventos no gráfico', cat: 'company' },
