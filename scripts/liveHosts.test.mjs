@@ -11,7 +11,7 @@ const origins = s => new Set([...s.matchAll(/\b(https|wss):\/\/([a-z0-9.-]+\.[a-
 test('hosts ao vivo ⊆ connect-src e connect-src sem sobra', () => {
   const news = (src('views/fn/market.tsx').match(/const NEWS_LIVE[\s\S]*?\n\]/) || [''])[0]
   assert.ok(news.includes('agenciabrasil'), 'lista de feeds ao vivo da NEWS encontrada')
-  const used = new Set([...origins(src('lib/liveFetch.ts')), ...origins(src('lib/live.mjs')), ...origins(src('lib/ibgeLive.ts')), ...origins(news)])
+  const used = new Set([...origins(src('lib/liveFetch.ts')), ...origins(src('lib/live.mjs')), ...origins(src('lib/ibgeLive.ts')), ...origins(src('lib/hypeLive.ts')), ...origins(news)])
   const allowed = new Set([...LIVE_HOSTS, 'https://servicodados.ibge.gov.br'])
   for (const h of used) assert.ok(allowed.has(h), `host ao vivo fora do connect-src: ${h}`)
   for (const h of LIVE_HOSTS) assert.ok(used.has(h), `host liberado e não usado: ${h}`)
