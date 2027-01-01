@@ -53,6 +53,7 @@ run() {
   run fns1     build_fns1.py       # BEIR, USMM, CBR, CRYP
   run fns3     build_fns3.py       # FIIM (CVM informe mensal de FII + COTAHIST), FNDS, BKS
   run fns2     build_fns2.py       # COT (CFTC), 13F (SEC EDGAR)
+  run hype     build_hype.py       # HYPE: perpétuos Hyperliquid (cripto + HIP-3) + histórico diário
 ) &
 wait
 
